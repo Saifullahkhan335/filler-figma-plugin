@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Fix Spellings — test harness</title>
+<style>
+  html, body { margin: 0; background: #f0f0f0; }
+  iframe { display: block; border: 0; background: white; }
+</style>
+</head>
+<body>
+<script src="mock-figma.js"></script>
+<script>
+  // A sample document: screens with typos, mixed styles, a hidden layer, placeholder text, a missing font,
+  // and a component instance whose label is bound to a text property.
+  const REGULAR = { fontName: { family: 'Inter', style: 'Regular' }, fills: 'grey', hyperlink: null };
+  const BOLD = { fontName: { family: 'Inter', style: 'Bold' }, fills: 'black', hyperlink: null };
+  const SEMIBOLD = { fontName: { family: 'Inter', style: 'Semi Bold' }, fills: 'white', hyperlink: null };
+  const LINK = { fontName: { family: 'Inter', style: 'Medium' }, fills: 'blue', hyperlink: { type: 'URL', value: 'https://example.com' } };
+  const MISSING = { fontName: { family: 'Unavailable', style: 'Regular' }, fills: 'black', hyperlink: null };
+
+  const login = mock.frame({ name: 'Login', x: 0 });
+  mock.text(login, { name: 'Title' }, [['Wellcome back', BOLD]]);
+  mock.text(login, { name: 'Subtitle' }, [['Plese enter your emial adress to recieve a sign-in link.', REGULAR]]);
+  mock.text(login, { name: 'Button label' }, [['Contiune', SEMIBOLD]]);
+  mock.text(login, { name: 'Terms' }, [
+    ['By signing up you agree to our ', REGULAR], ['Terms of Servcie', LINK], [' and ', REGULAR], ['Privacy Policy', LINK], ['.', REGULAR],
+  ]);
+  mock.text(login, { name: 'Hidden hint', visible: false }, [['Thsi hint is hidden', REGULAR]]);
+  mock.text(login, { name: 'Placeholder' }, [['Lorem ipsum dolor sit amet, consectetur adipiscing elit.', REGULAR]]);
+
+  const profile = mock.frame({ name: 'Profile', x: 475 });
+  mock.text(profile, { name: 'Header' }, [['Profle settings', BOLD]]);
+  mock.text(profile, { name: 'Menu' }, [['Notifcations\nPrivacy\nLanguage', REGULAR]]);
+  mock.text(profile, { name: 'Brand' }, [['Built for iPhone and iPad.', REGULAR]]);
+  mock.text(profile, { name: 'Profile button' }, [['Contiune', SEMIBOLD]]);
+
+  const done = mock.frame({ name: 'Done', x: 950 });
+  mock.text(done, { name: 'Message' }, [['Everything here is spelled correctly.', REGULAR]]);
+  mock.text(done, { name: 'Call to action' }, [['Get started', SEMIBOLD]]);
+
+  const fonts = mock.frame({ name: 'Fonts', x: 1425 });
+  mock.text(fonts, { name: 'Broken font', missingFont: true }, [['Please recieve this', MISSING]]);
+
+  const buttons = mock.frame({ name: 'Buttons', x: 1900 });
+  mock.instance(buttons, { name: 'Primary button' }, 'Label#1:0', [['Sumbit', SEMIBOLD]]);
+
+  const extra = mock.frame({ name: 'Extra', x: 2375 });
+  mock.text(extra, { name: 'Line 1' }, [['Acmeify makes teh work easy.', REGULAR]]);
+  mock.text(extra, { name: 'Line 2' }, [['Try Acmeify for free today.', REGULAR]]);
+  mock.text(extra, { name: 'Line 3' }, [['Read teh guide first.', REGULAR]]);
+
+  // Run the plugin like Figma does: code.js here, ui.html in an iframe that opens when code.js calls showUI.
+  const PLUGIN = new URL('../', location.href).href;
+  let iframe;
+  window.__mountUI = (options) => {
+    iframe = document.createElement('iframe');
+    iframe.width = options.width;
+    iframe.height = options.height;
+    iframe.src = PLUGIN + 'ui.html';
+    document.body.appendChild(iframe);
+  };
+  window.__toUI = (message) => iframe.contentWindow.postMessage({ pluginMessage: message }, '*');
+  window.addEventListener('message', (event) => {
+    if (!iframe || event.source !== iframe.contentWindow) return;
+    const message = event.data && event.data.pluginMessage;
+    if (message && figma.ui.onmessage) figma.ui.onmessage(message, { origin: 'null' });
+  });
+
+  const script = document.createElement('script');
+  script.src = PLUGIN + 'code.js';
+  document.body.appendChild(script);
+</script>
+</body>
+</html>

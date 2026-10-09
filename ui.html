@@ -1,0 +1,1656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fix Spellings</title>
+<style>
+  :root {
+    /* Figma injects --figma-color-* (light or dark theme) because the plugin opens with themeColors: true. */
+    --bg: var(--figma-color-bg, #ffffff);
+    --bg-secondary: var(--figma-color-bg-secondary, #f5f5f5);
+    --bg-tertiary: var(--figma-color-bg-tertiary, #e6e6e6);
+    --bg-hover: var(--figma-color-bg-hover, #f5f5f5);
+    --bg-brand: var(--figma-color-bg-brand, #0d99ff);
+    --bg-brand-hover: var(--figma-color-bg-brand-hover, #007be5);
+    --bg-brand-tertiary: var(--figma-color-bg-brand-tertiary, #e5f4ff);
+    --bg-success-tertiary: var(--figma-color-bg-success-tertiary, #cff7d3);
+    --bg-danger-tertiary: var(--figma-color-bg-danger-tertiary, #fde0dc);
+    --bg-warning-tertiary: var(--figma-color-bg-warning-tertiary, #fff1c2);
+    --text: var(--figma-color-text, #1e1e1e);
+    --text-secondary: var(--figma-color-text-secondary, #757575);
+    --text-tertiary: var(--figma-color-text-tertiary, #b3b3b3);
+    --text-onbrand: var(--figma-color-text-onbrand, #ffffff);
+    --text-brand: var(--figma-color-text-brand, #007be5);
+    --text-success: var(--figma-color-text-success, #008043);
+    --text-danger: var(--figma-color-text-danger, #dc3412);
+    --border: var(--figma-color-border, #e6e6e6);
+    --border-selected: var(--figma-color-border-selected, #0d99ff);
+    --icon-secondary: var(--figma-color-icon-secondary, #757575);
+    --icon-danger: var(--figma-color-icon-danger, #f24822);
+    --radius: 6px;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font: 12px/16px Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; }
+  :focus-visible { outline: 2px solid var(--border-selected); outline-offset: -2px; }
+  [hidden] { display: none !important; }
+  svg { display: block; flex-shrink: 0; }
+
+  /* Top bar */
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: 41px;
+    padding: 0 8px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .tab {
+    height: 24px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 5px;
+    background: none;
+    color: var(--text-secondary);
+    font-weight: 500;
+  }
+  .tab:hover { color: var(--text); }
+  .tab[aria-selected="true"] { background: var(--bg-secondary); color: var(--text); }
+  .spacer { flex: 1; }
+  .icon-btn {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border: 0;
+    border-radius: 5px;
+    background: none;
+    color: var(--icon-secondary);
+  }
+  .icon-btn:hover, .icon-btn[aria-selected="true"] { background: var(--bg-secondary); color: var(--text); }
+
+  /* Selection */
+  .selection {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 12px 12px 0;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--bg-secondary);
+    flex-shrink: 0;
+  }
+  .selection-icon {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    background: var(--bg);
+    color: var(--icon-secondary);
+    flex-shrink: 0;
+  }
+  .selection.is-empty .selection-icon { background: none; border: 1px dashed var(--text-tertiary); }
+  .selection-text { min-width: 0; }
+  .selection-title, .selection-detail { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .selection-title { font-weight: 600; }
+  .selection-detail { color: var(--text-secondary); }
+
+  main { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; }
+  .view { display: flex; flex-direction: column; gap: 12px; }
+
+  /* Form controls */
+  .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .field-label { color: var(--text-secondary); font-size: 11px; font-weight: 500; }
+  .row { display: flex; align-items: flex-end; gap: 8px; }
+  .grow { flex: 1; min-width: 0; }
+  .row-arrow { height: 32px; display: grid; place-items: center; color: var(--text-tertiary); }
+  .select, .input {
+    width: 100%;
+    height: 32px;
+    padding: 0 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background-color: var(--bg);
+    color: var(--text);
+    outline: none;
+  }
+  .select {
+    appearance: none;
+    padding-right: 26px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' fill='none' stroke='%238c8c8c' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 3.75L5 6.75l3-3'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 9px center;
+  }
+  .select:focus, .input:focus { border-color: var(--border-selected); box-shadow: inset 0 0 0 1px var(--border-selected); }
+  .input::placeholder { color: var(--text-tertiary); }
+  .input:disabled { opacity: .5; }
+  .check { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+  .check input { margin: 1px 0 0; accent-color: var(--bg-brand); }
+  .check small, .radio-card small { display: block; color: var(--text-secondary); font-size: 11px; }
+  .help { color: var(--text-secondary); font-size: 11px; line-height: 15px; }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg);
+    color: var(--text);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) { background: var(--bg-hover); }
+  .btn:disabled { opacity: .45; }
+  .btn-primary { border-color: transparent; background: var(--bg-brand); color: var(--text-onbrand); }
+  .btn-primary:hover:not(:disabled) { background: var(--bg-brand-hover); }
+  .btn-block { width: 100%; }
+  .btn-small { height: 28px; padding: 0 10px; }
+  .link-btn {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 4px;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: var(--text-secondary);
+    font-size: 11px;
+  }
+  .link-btn:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); }
+  .link-btn:disabled { opacity: .45; }
+
+  /* Result states */
+  .state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 24px 12px 12px;
+    text-align: center;
+  }
+  .state-icon {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    margin-bottom: 6px;
+    border-radius: 50%;
+  }
+  .state-icon.success { background: var(--bg-success-tertiary); color: var(--text-success); }
+  .state-icon.neutral { background: var(--bg-secondary); color: var(--icon-secondary); }
+  .state-icon.danger { background: var(--bg-danger-tertiary); color: var(--text-danger); }
+  .state-title { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; }
+  .state-text { max-width: 290px; margin: 0; color: var(--text-secondary); }
+  .state .btn { margin-top: 10px; }
+  .working {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 36px 12px;
+    color: var(--text-secondary);
+    text-align: center;
+  }
+  .spinner {
+    width: 24px;
+    height: 24px;
+    border: 2px solid var(--bg-tertiary);
+    border-top-color: var(--bg-brand);
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .progress { width: 100%; max-width: 220px; height: 4px; border-radius: 2px; background: var(--bg-tertiary); overflow: hidden; }
+  .progress > div { height: 100%; background: var(--bg-brand); transition: width .2s; }
+  .notice { padding: 8px 10px; border-radius: var(--radius); font-size: 11px; line-height: 15px; }
+  .notice.info { background: var(--bg-secondary); color: var(--text-secondary); }
+  .notice.warning { background: var(--bg-warning-tertiary); }
+  .notice.error { background: var(--bg-danger-tertiary); }
+
+  /* Spelling results */
+  .summary {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--bg-danger-tertiary);
+  }
+  .summary-icon { margin-top: 1px; color: var(--text-danger); }
+  .summary-title { font-weight: 600; }
+  .summary-text { color: var(--text-secondary); }
+  .results { display: flex; flex-direction: column; gap: 12px; }
+  .issues { display: flex; flex-direction: column; gap: 8px; }
+  .issue {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .issue-main { display: flex; align-items: center; gap: 6px; }
+  .issue-word {
+    max-width: 38%;
+    padding-block: 5px; /* room for the squiggle, which overflow: hidden would otherwise clip */
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-weight: 600;
+    text-decoration-line: underline;
+    text-decoration-style: wavy;
+    text-decoration-color: var(--icon-danger);
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 4px;
+    text-decoration-skip-ink: none;
+  }
+  .issue-arrow { color: var(--text-tertiary); }
+  .issue-input { flex: 1; min-width: 0; height: 28px; font-weight: 600; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip {
+    height: 22px;
+    padding: 0 8px;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    background: var(--bg);
+    font-size: 11px;
+  }
+  .chip:hover:not(:disabled) { background: var(--bg-hover); }
+  .chip[aria-pressed="true"] { border-color: var(--border-selected); background: var(--bg-brand-tertiary); color: var(--text-brand); }
+  .issue-hint { color: var(--text-secondary); font-size: 11px; }
+  .issue-context {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: var(--radius);
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .issue-context:hover { color: var(--text); }
+  .issue-context mark { padding: 0 1px; border-radius: 2px; background: var(--bg-danger-tertiary); color: var(--text); font-weight: 600; }
+  .issue-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--text-secondary); font-size: 11px; }
+  .issue-where { display: flex; align-items: center; gap: 4px; min-width: 0; }
+  .issue-where > span:first-of-type { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .issue-count { margin-left: 2px; color: var(--text-tertiary); }
+  .issue-actions { display: flex; flex-shrink: 0; }
+  .issue-error { color: var(--text-danger); font-size: 11px; }
+
+  footer { flex-shrink: 0; padding: 12px; border-top: 1px solid var(--border); background: var(--bg); }
+  .footer-hint { margin-top: 8px; color: var(--text-secondary); font-size: 11px; text-align: center; }
+
+  /* Settings */
+  .section { display: flex; flex-direction: column; gap: 10px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+  .section:last-child { padding-bottom: 0; border-bottom: 0; }
+  .section-title { font-weight: 600; }
+  .radio-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    cursor: pointer;
+  }
+  .radio-card input { margin: 1px 0 0; accent-color: var(--bg-brand); }
+  .radio-card:has(input:checked) { border-color: var(--border-selected); background: var(--bg-brand-tertiary); }
+  .words { display: flex; flex-wrap: wrap; gap: 4px; }
+  .word-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    height: 22px;
+    padding: 0 3px 0 8px;
+    border-radius: 11px;
+    background: var(--bg-secondary);
+  }
+  .word-chip button {
+    display: grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--text-secondary);
+  }
+  .word-chip button:hover { background: var(--bg-tertiary); color: var(--text); }
+
+  #corner { position: fixed; right: 2px; bottom: 2px; z-index: 10; color: var(--text-tertiary); cursor: nwse-resize; }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <button class="tab" data-action="tab" data-tab="spell">Spelling</button>
+    <button class="tab" data-action="tab" data-tab="translate">Change language</button>
+    <span class="spacer"></span>
+    <button class="icon-btn" data-action="tab" data-tab="settings" title="Settings" aria-label="Settings">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M2.5 4.5h6m3 0h2m-11 7h2m3 0h6"/><circle cx="10" cy="4.5" r="1.5"/><circle cx="6" cy="11.5" r="1.5"/></svg>
+    </button>
+  </header>
+
+  <div id="selection" class="selection"></div>
+
+  <main>
+    <section id="view-spell" class="view">
+      <label class="field">
+        <span class="field-label">Language</span>
+        <select id="spell-lang" class="select" data-setting="spellLang"></select>
+      </label>
+      <button id="check" class="btn btn-primary btn-block" data-action="check">Check spelling</button>
+      <div id="spell-results" class="results"></div>
+    </section>
+
+    <section id="view-translate" class="view" hidden>
+      <div class="row">
+        <label class="field grow">
+          <span class="field-label">From</span>
+          <select id="translate-from" class="select" data-setting="translateFrom"></select>
+        </label>
+        <span class="row-arrow"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h8M7 3l3 3-3 3"/></svg></span>
+        <label class="field grow">
+          <span class="field-label">To</span>
+          <select id="translate-to" class="select" data-setting="translateTo"></select>
+        </label>
+      </div>
+      <label class="check">
+        <input type="checkbox" data-setting="duplicate">
+        <span>Keep the original screens<small>Translate a copy placed below them instead</small></span>
+      </label>
+      <button id="translate" class="btn btn-primary btn-block" data-action="translate">Translate</button>
+      <div class="help">Every text layer is translated. Bold words, links and colours keep their style.</div>
+      <div id="translate-note"></div>
+      <div id="translate-results" class="results"></div>
+    </section>
+
+    <section id="view-settings" class="view" hidden>
+      <div class="section">
+        <div class="section-title">Checking</div>
+        <label class="check"><input type="checkbox" data-setting="skipHidden"><span>Skip hidden layers</span></label>
+        <label class="check"><input type="checkbox" data-setting="skipLorem"><span>Skip “Lorem ipsum” placeholder text</span></label>
+        <label class="check">
+          <input type="checkbox" data-setting="skipCodeLike">
+          <span>Ignore words with numbers or mixed case<small>For example iPhone, H2O or userName</small></span>
+        </label>
+      </div>
+      <div class="section">
+        <div class="section-title">Personal dictionary</div>
+        <div class="help">Words here are never marked as mistakes. Add brand names, product names and jargon.</div>
+        <form class="row" data-form="add-word">
+          <input id="new-word" class="input grow" placeholder="Add a word" spellcheck="false" autocomplete="off">
+          <button class="btn" type="submit">Add</button>
+        </form>
+        <div id="dictionary" class="words"></div>
+      </div>
+      <div class="section">
+        <div class="section-title">Spell checker</div>
+        <div class="help">Uses the free LanguageTool service, which allows about 20 checks a minute. A LanguageTool Premium account removes that limit.</div>
+        <label class="field">
+          <span class="field-label">Premium username (email)</span>
+          <input class="input" data-setting="ltUsername" spellcheck="false" autocomplete="off">
+        </label>
+        <label class="field">
+          <span class="field-label">Premium API key</span>
+          <input class="input" type="password" data-setting="ltApiKey" autocomplete="off">
+        </label>
+      </div>
+      <div class="section">
+        <div class="section-title">Translation service</div>
+        <label class="radio-card">
+          <input type="radio" name="translator" value="google" data-setting="translator">
+          <span>Google Translate<small>Free, no key needed</small></span>
+        </label>
+        <label class="radio-card">
+          <input type="radio" name="translator" value="google-cloud" data-setting="translator">
+          <span>Google Cloud Translation<small>Uses your own API key. Best for large files.</small></span>
+        </label>
+        <label id="google-key-field" class="field">
+          <span class="field-label">Google Cloud API key</span>
+          <input class="input" type="password" data-setting="googleKey" autocomplete="off">
+        </label>
+      </div>
+      <div class="section">
+        <div class="section-title">Privacy</div>
+        <div class="help">Only the text of the layers you check or translate leaves Figma: it is sent to LanguageTool for spelling and to Google for translation. Your settings and dictionary are stored on this computer.</div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="footer" hidden></footer>
+
+  <div id="corner" title="Resize">
+    <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"><path d="M9 3L3 9m6-2.5L6.5 9"/></svg>
+  </div>
+
+<script>
+'use strict';
+
+// ------------------------------------------------------------------------------------------- constants
+
+const LT_FREE_URL = 'https://api.languagetool.org/v2/check';
+const LT_PREMIUM_URL = 'https://api.languagetoolplus.com/v2/check';
+const GOOGLE_FREE_URL = 'https://translate.googleapis.com/translate_a/single';
+const GOOGLE_CLOUD_URL = 'https://translation.googleapis.com/language/translate/v2';
+
+const CHUNK_SIZE = 6000; // characters per LanguageTool request
+const FREE_LIMIT = { requests: 18, bytes: 70000, windowMs: 60000 }; // the free API allows 20 requests and 75 KB a minute
+const SHORT_TEXT = 80; // below this many characters, language detection is unreliable
+const UNDO_KEYS = /Mac/.test(navigator.platform || navigator.userAgent) ? '⌘Z' : 'Ctrl+Z';
+const NOT_TRANSLATED = /^(https?:\/\/|www\.)\S+$|^[^\s@]+@[^\s@]+\.[^\s@]+$/i;
+const LETTER = /\p{L}/u;
+
+const DEFAULT_SETTINGS = {
+  spellLang: 'auto',
+  translateFrom: 'auto',
+  translateTo: 'es',
+  duplicate: false,
+  skipHidden: true,
+  skipLorem: true,
+  skipCodeLike: true,
+  dictionary: [],
+  ltUsername: '',
+  ltApiKey: '',
+  translator: 'google',
+  googleKey: '',
+};
+
+// Languages LanguageTool can spell-check.
+const SPELL_LANGUAGES = [
+  ['auto', 'Auto-detect'],
+  ['en-US', 'English (US)'], ['en-GB', 'English (UK)'], ['en-AU', 'English (Australia)'], ['en-CA', 'English (Canada)'],
+  ['en-NZ', 'English (New Zealand)'], ['en-ZA', 'English (South Africa)'],
+  ['ar', 'Arabic'], ['ast-ES', 'Asturian'], ['be-BY', 'Belarusian'], ['br-FR', 'Breton'], ['ca-ES', 'Catalan'],
+  ['ca-ES-valencia', 'Catalan (Valencian)'], ['zh-CN', 'Chinese'], ['crh-UA', 'Crimean Tatar'], ['da-DK', 'Danish'],
+  ['nl-NL', 'Dutch'], ['nl-BE', 'Dutch (Belgium)'], ['eo', 'Esperanto'], ['fr-FR', 'French'], ['fr-BE', 'French (Belgium)'],
+  ['fr-CA', 'French (Canada)'], ['fr-CH', 'French (Switzerland)'], ['gl-ES', 'Galician'], ['de-DE', 'German (Germany)'],
+  ['de-AT', 'German (Austria)'], ['de-CH', 'German (Switzerland)'], ['el-GR', 'Greek'], ['ga-IE', 'Irish'],
+  ['it-IT', 'Italian'], ['ja-JP', 'Japanese'], ['km-KH', 'Khmer'], ['nb', 'Norwegian (Bokmål)'], ['fa-IR', 'Persian'],
+  ['pl-PL', 'Polish'], ['pt-BR', 'Portuguese (Brazil)'], ['pt-PT', 'Portuguese (Portugal)'], ['pt-AO', 'Portuguese (Angola)'],
+  ['pt-MZ', 'Portuguese (Mozambique)'], ['ro-RO', 'Romanian'], ['ru-RU', 'Russian'], ['sk-SK', 'Slovak'],
+  ['sl-SI', 'Slovenian'], ['es-ES', 'Spanish'], ['es-AR', 'Spanish (voseo)'], ['sv-SE', 'Swedish'], ['tl-PH', 'Tagalog'],
+  ['ta-IN', 'Tamil'], ['uk-UA', 'Ukrainian'],
+];
+const LT_BASE_LANGUAGES = new Set(['ar', 'ast', 'be', 'br', 'ca', 'zh', 'crh', 'da', 'nl', 'en', 'eo', 'fr', 'gl', 'de', 'el',
+  'ga', 'it', 'ja', 'km', 'nb', 'no', 'fa', 'pl', 'pt', 'ro', 'ru', 'sk', 'sl', 'es', 'sv', 'tl', 'ta', 'uk']);
+
+// Languages Google Translate can translate into.
+const TRANSLATE_LANGUAGES = [
+  ['af', 'Afrikaans'], ['sq', 'Albanian'], ['am', 'Amharic'], ['ar', 'Arabic'], ['hy', 'Armenian'], ['as', 'Assamese'],
+  ['az', 'Azerbaijani'], ['eu', 'Basque'], ['be', 'Belarusian'], ['bn', 'Bengali'], ['bs', 'Bosnian'], ['bg', 'Bulgarian'],
+  ['my', 'Burmese'], ['ca', 'Catalan'], ['ceb', 'Cebuano'], ['zh-CN', 'Chinese (Simplified)'], ['zh-TW', 'Chinese (Traditional)'],
+  ['co', 'Corsican'], ['hr', 'Croatian'], ['cs', 'Czech'], ['da', 'Danish'], ['nl', 'Dutch'], ['en', 'English'],
+  ['eo', 'Esperanto'], ['et', 'Estonian'], ['tl', 'Filipino'], ['fi', 'Finnish'], ['fr', 'French'], ['fy', 'Frisian'],
+  ['gl', 'Galician'], ['ka', 'Georgian'], ['de', 'German'], ['el', 'Greek'], ['gu', 'Gujarati'], ['ht', 'Haitian Creole'],
+  ['ha', 'Hausa'], ['haw', 'Hawaiian'], ['he', 'Hebrew'], ['hi', 'Hindi'], ['hmn', 'Hmong'], ['hu', 'Hungarian'],
+  ['is', 'Icelandic'], ['ig', 'Igbo'], ['id', 'Indonesian'], ['ga', 'Irish'], ['it', 'Italian'], ['ja', 'Japanese'],
+  ['jv', 'Javanese'], ['kn', 'Kannada'], ['kk', 'Kazakh'], ['km', 'Khmer'], ['rw', 'Kinyarwanda'], ['ko', 'Korean'],
+  ['ku', 'Kurdish (Kurmanji)'], ['ckb', 'Kurdish (Sorani)'], ['ky', 'Kyrgyz'], ['lo', 'Lao'], ['la', 'Latin'],
+  ['lv', 'Latvian'], ['lt', 'Lithuanian'], ['lb', 'Luxembourgish'], ['mk', 'Macedonian'], ['mg', 'Malagasy'],
+  ['ms', 'Malay'], ['ml', 'Malayalam'], ['mt', 'Maltese'], ['mi', 'Maori'], ['mr', 'Marathi'], ['mn', 'Mongolian'],
+  ['ne', 'Nepali'], ['no', 'Norwegian'], ['ny', 'Nyanja (Chichewa)'], ['or', 'Odia (Oriya)'], ['ps', 'Pashto'],
+  ['fa', 'Persian'], ['pl', 'Polish'], ['pt', 'Portuguese (Brazil)'], ['pt-PT', 'Portuguese (Portugal)'], ['pa', 'Punjabi'],
+  ['ro', 'Romanian'], ['ru', 'Russian'], ['sm', 'Samoan'], ['gd', 'Scots Gaelic'], ['sr', 'Serbian'], ['st', 'Sesotho'],
+  ['sn', 'Shona'], ['sd', 'Sindhi'], ['si', 'Sinhala'], ['sk', 'Slovak'], ['sl', 'Slovenian'], ['so', 'Somali'],
+  ['es', 'Spanish'], ['su', 'Sundanese'], ['sw', 'Swahili'], ['sv', 'Swedish'], ['tg', 'Tajik'], ['ta', 'Tamil'],
+  ['tt', 'Tatar'], ['te', 'Telugu'], ['th', 'Thai'], ['tr', 'Turkish'], ['tk', 'Turkmen'], ['uk', 'Ukrainian'],
+  ['ur', 'Urdu'], ['ug', 'Uyghur'], ['uz', 'Uzbek'], ['vi', 'Vietnamese'], ['cy', 'Welsh'], ['xh', 'Xhosa'],
+  ['yi', 'Yiddish'], ['yo', 'Yoruba'], ['zu', 'Zulu'],
+];
+const POPULAR_LANGUAGES = ['en', 'es', 'fr', 'de', 'pt', 'it', 'nl', 'ar', 'ur', 'hi', 'ja', 'zh-CN', 'ko', 'ru', 'tr', 'pl'];
+const NON_LATIN = new Set(['am', 'ar', 'hy', 'as', 'be', 'bn', 'bg', 'my', 'zh-CN', 'zh-TW', 'ka', 'el', 'gu', 'he', 'hi', 'ja',
+  'kn', 'kk', 'km', 'ko', 'ckb', 'ky', 'lo', 'mk', 'ml', 'mr', 'mn', 'ne', 'or', 'ps', 'fa', 'pa', 'ru', 'sr', 'sd', 'si', 'tg',
+  'ta', 'tt', 'te', 'th', 'uk', 'ur', 'ug', 'yi']);
+const RIGHT_TO_LEFT = new Set(['ar', 'he', 'fa', 'ur', 'ps', 'sd', 'ug', 'yi', 'ckb']);
+// Spell-check language to switch to after translating into a language (English follows this computer's variant).
+const SPELL_LANGUAGE_FOR = {
+  ar: 'ar', be: 'be-BY', ca: 'ca-ES', 'zh-CN': 'zh-CN', da: 'da-DK', nl: 'nl-NL', eo: 'eo', fr: 'fr-FR', gl: 'gl-ES',
+  de: 'de-DE', el: 'el-GR', ga: 'ga-IE', it: 'it-IT', ja: 'ja-JP', km: 'km-KH', no: 'nb', fa: 'fa-IR', pl: 'pl-PL',
+  pt: 'pt-BR', 'pt-PT': 'pt-PT', ro: 'ro-RO', ru: 'ru-RU', sk: 'sk-SK', sl: 'sl-SI', es: 'es-ES', sv: 'sv-SE', tl: 'tl-PH',
+  ta: 'ta-IN', uk: 'uk-UA',
+};
+
+const ICONS = {
+  frame: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M5.5 2v12m5-12v12M2 5.5h12M2 10.5h12"/></svg>',
+  frameSmall: '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"><path d="M4 1.5v9m4-9v9M1.5 4h9m-9 4h9"/></svg>',
+  cursor: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"><path d="M4.5 2.5l7.5 5-3.5.9-1.9 3.1-2.1-9z"/></svg>',
+  check: '<svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 14.5l4.5 4.5 8.5-9.5"/></svg>',
+  alert: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.4" stroke="currentColor" stroke-width="1.2"/><path d="M8 4.8v3.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="8" cy="11" r=".85" fill="currentColor"/></svg>',
+  alertLarge: '<svg width="28" height="28" viewBox="0 0 16 16" fill="none"><path d="M8 4.6v4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="8" cy="11.1" r=".8" fill="currentColor"/></svg>',
+  arrow: '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h8M7 3l3 3-3 3"/></svg>',
+  chevron: '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5L8 6 4.5 9.5"/></svg>',
+  close: '<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M2.5 2.5l5 5m0-5l-5 5"/></svg>',
+  spellcheck: '<svg width="32" height="28" viewBox="0 0 32 28" fill="none"><text x="16" y="16" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="600" fill="currentColor">Abc</text><path d="M6 20.5c1.1-1.3 2.2-1.3 3.3 0s2.2 1.3 3.3 0 2.2-1.3 3.3 0 2.2 1.3 3.3 0 2.2-1.3 3.3 0 2.2 1.3 3.3 0" style="stroke: var(--icon-danger)" stroke-width="1.3" stroke-linecap="round"/></svg>',
+  text: '<svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 8h12M14 8v13"/></svg>',
+  globe: '<svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="14" cy="14" r="8.5"/><path d="M5.5 14h17M14 5.5c2.4 2.4 3.6 5.2 3.6 8.5s-1.2 6.1-3.6 8.5c-2.4-2.4-3.6-5.2-3.6-8.5s1.2-6.1 3.6-8.5z"/></svg>',
+};
+
+// ------------------------------------------------------------------------------------------- state
+
+const state = {
+  tab: 'spell',
+  selection: { count: 0, texts: 0, name: '', kind: '', screens: false, page: 'this page' },
+  settings: { ...DEFAULT_SETTINGS },
+  spell: { status: 'idle' },
+  translate: { status: 'idle' },
+};
+const ignoredThisSession = new Set();
+
+// ------------------------------------------------------------------------------------------- plugin bridge
+
+const pendingCalls = new Map();
+let nextCallId = 1;
+
+/** Calls a function in the plugin's main thread (code.ts) and resolves with its result. */
+function call(method, params) {
+  return new Promise((resolve, reject) => {
+    const id = nextCallId++;
+    pendingCalls.set(id, { resolve, reject });
+    parent.postMessage({ pluginMessage: { type: 'call', id, method, params } }, '*');
+  });
+}
+
+window.addEventListener('message', (event) => {
+  const msg = event.data && event.data.pluginMessage;
+  if (!msg) return;
+  if (msg.type === 'result') {
+    const pending = pendingCalls.get(msg.id);
+    if (!pending) return;
+    pendingCalls.delete(msg.id);
+    if (msg.error) pending.reject(new Error(msg.error));
+    else pending.resolve(msg.result);
+  } else if (msg.type === 'selection') {
+    state.selection = msg.selection;
+    renderSelection();
+  }
+});
+
+// ------------------------------------------------------------------------------------------- helpers
+
+const $ = (selector) => document.querySelector(selector);
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+const languageName = (list, code) => (list.find(([c]) => c === code) || [code, code])[1];
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
+/** Fetch with friendly errors, retrying when the service is busy. */
+async function request(url, init, service, onStatus) {
+  for (let attempt = 0; ; attempt++) {
+    let response;
+    try {
+      response = await fetch(url, init);
+    } catch {
+      throw new Error(`Couldn't reach ${service}. Check your internet connection and try again.`);
+    }
+    if ((response.status === 429 || response.status >= 500) && attempt < 3) {
+      for (let seconds = [5, 15, 30][attempt]; seconds > 0; seconds--) {
+        onStatus(`${service} is busy. Trying again in ${seconds}s…`);
+        await sleep(1000);
+      }
+      continue;
+    }
+    if (!response.ok) throw new Error(await describeError(response, service));
+    return response;
+  }
+}
+
+async function describeError(response, service) {
+  let detail = '';
+  try {
+    const text = await response.text();
+    try {
+      const json = JSON.parse(text);
+      detail = (json.error && json.error.message) || json.message || '';
+    } catch {
+      detail = text.replace(/^Error:\s*/i, '');
+    }
+  } catch {
+    // No details available.
+  }
+  detail = detail.trim().slice(0, 200);
+  if (response.status === 429) return `${service}'s free limit is used up for now. Wait a minute, then try again.`;
+  if (response.status === 401 || response.status === 403) {
+    return `${service} refused the request${detail ? ` (${detail})` : ''}. Check the account details in Settings.`;
+  }
+  return `${service} returned an error (${response.status})${detail ? `: ${detail}` : ''}.`;
+}
+
+let saveTimer;
+function saveSettings() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => call('saveSettings', state.settings).catch(() => {}), 250);
+}
+
+/** The variants LanguageTool should assume for auto-detected English, German and Portuguese, following this computer. */
+function preferredVariants() {
+  const tags = (navigator.languages || [navigator.language]).map(String);
+  const pick = (options, fallback) => tags.find((tag) => options.includes(tag)) || fallback;
+  return [
+    pick(['en-US', 'en-GB', 'en-AU', 'en-CA', 'en-NZ', 'en-ZA'], 'en-US'),
+    pick(['de-DE', 'de-AT', 'de-CH'], 'de-DE'),
+    pick(['pt-BR', 'pt-PT', 'pt-AO', 'pt-MZ'], 'pt-BR'),
+    'ca-ES',
+  ].join(',');
+}
+
+// ------------------------------------------------------------------------------------------- spelling
+
+async function checkSpelling(rerun) {
+  const settings = state.settings;
+  const scope = rerun ? rerun.scope : state.selection.count ? 'selection' : 'page';
+  const setWorking = (message, progress) => {
+    state.spell = { status: 'working', message, progress };
+    renderSpell();
+  };
+  setWorking('Reading text layers…');
+  try {
+    const collected = await call('collect', {
+      purpose: 'spell',
+      scope,
+      rootIds: rerun ? rerun.rootIds : undefined,
+      skipHidden: settings.skipHidden,
+      skipLorem: settings.skipLorem,
+    });
+    const run = {
+      scope,
+      rootIds: scope === 'selection' ? collected.rootIds : undefined,
+      screenCount: collected.screenCount,
+      textCount: collected.items.length,
+      hidden: collected.hidden,
+      lorem: collected.lorem,
+    };
+    if (!collected.items.length) {
+      state.spell = { status: 'empty', run };
+      renderSpell();
+      return;
+    }
+
+    const texts = new Map(collected.items.map((item) => [item.id, item]));
+    const chunks = buildChunks(collected.items);
+    const hints = settings.spellLang === 'auto' ? detectionHints(collected.items) : {};
+    const languages = [];
+    const matches = [];
+    for (let i = 0; i < chunks.length; i++) {
+      const message = `Checking ${count(run.textCount, 'text layer')}…` + (chunks.length > 1 ? ` (${i + 1} of ${chunks.length})` : '');
+      setWorking(message, i / chunks.length);
+      const result = await checkWithLanguageTool(chunks[i].text, settings.spellLang, hints, (status) => setWorking(status, i / chunks.length));
+      const language = result.language && result.language.name;
+      if (language && !languages.includes(language)) languages.push(language);
+      for (const match of result.matches || []) {
+        const found = mapMatch(chunks[i], match, texts);
+        if (found) matches.push(found);
+      }
+    }
+    state.spell = { status: 'done', run, texts, groups: groupMatches(matches), languages, fixed: 0, dismissed: 0, busy: false, notice: null };
+  } catch (error) {
+    state.spell = { status: 'error', error: error.message, rerun };
+  }
+  renderSpell();
+}
+
+/** Joins the layers' text into as few LanguageTool requests as possible, remembering where each layer starts. */
+function buildChunks(items) {
+  const chunks = [];
+  let chunk = { text: '', parts: [] };
+  for (const item of items) {
+    for (const piece of splitLongText(item.text)) {
+      if (chunk.text && chunk.text.length + 2 + piece.text.length > CHUNK_SIZE) {
+        chunks.push(chunk);
+        chunk = { text: '', parts: [] };
+      }
+      if (chunk.text) chunk.text += '\n\n'; // a blank line keeps layers apart as separate paragraphs
+      chunk.parts.push({ id: item.id, start: chunk.text.length, length: piece.text.length, offset: piece.offset });
+      chunk.text += piece.text.replace(/[\u2028\u2029]/g, '\n');
+    }
+  }
+  if (chunk.parts.length) chunks.push(chunk);
+  return chunks;
+}
+
+function splitLongText(text) {
+  const pieces = [];
+  for (let start = 0; start < text.length; ) {
+    let end = Math.min(text.length, start + CHUNK_SIZE);
+    if (end < text.length) {
+      const cut = Math.max(text.lastIndexOf('\n', end), text.lastIndexOf(' ', end));
+      if (cut > start) end = cut + 1;
+    }
+    pieces.push({ offset: start, text: text.slice(start, end) });
+    start = end;
+  }
+  return pieces;
+}
+
+/**
+ * Very short text (a button or two) is easily mistaken for another language: "Contiune" is detected as Romanian.
+ * For those, LanguageTool only considers English and the languages this computer is set up for.
+ */
+function detectionHints(items) {
+  const length = items.reduce((sum, item) => sum + item.text.trim().length, 0);
+  if (length >= SHORT_TEXT) return {};
+  const languages = new Set(['en']);
+  for (const tag of navigator.languages || [navigator.language]) {
+    const base = String(tag).split('-')[0].toLowerCase();
+    if (LT_BASE_LANGUAGES.has(base)) languages.add(base);
+  }
+  return { preferredLanguages: [...languages].join(',') };
+}
+
+const freeRequests = []; // { time, bytes } of recent requests to the free LanguageTool API
+
+/** Waits until another request fits within the free LanguageTool limits. */
+async function waitForFreeQuota(bytes, onStatus) {
+  for (;;) {
+    const now = Date.now();
+    while (freeRequests.length && now - freeRequests[0].time > FREE_LIMIT.windowMs) freeRequests.shift();
+    const used = freeRequests.reduce((sum, r) => sum + r.bytes, 0);
+    if (!freeRequests.length || (freeRequests.length < FREE_LIMIT.requests && used + bytes <= FREE_LIMIT.bytes)) break;
+    const seconds = Math.ceil((FREE_LIMIT.windowMs - (now - freeRequests[0].time)) / 1000);
+    onStatus(`Waiting for the free LanguageTool limit… ${seconds}s`);
+    await sleep(1000);
+  }
+  freeRequests.push({ time: Date.now(), bytes });
+}
+
+async function checkWithLanguageTool(text, language, hints, onStatus) {
+  const username = state.settings.ltUsername.trim();
+  const apiKey = state.settings.ltApiKey.trim();
+  const premium = Boolean(username && apiKey);
+  const body = new URLSearchParams({ text, language, ...hints });
+  if (language === 'auto') body.set('preferredVariants', preferredVariants());
+  if (premium) {
+    body.set('username', username);
+    body.set('apiKey', apiKey);
+  } else {
+    await waitForFreeQuota(new Blob([text]).size, onStatus);
+  }
+  const response = await request(premium ? LT_PREMIUM_URL : LT_FREE_URL, { method: 'POST', body }, 'LanguageTool', onStatus);
+  return response.json();
+}
+
+/** Turns a LanguageTool match into a mistake in a specific layer, or null if it isn't a spelling mistake we report. */
+function mapMatch(chunk, match, texts) {
+  if (!match.rule || match.rule.issueType !== 'misspelling') return null;
+  const part = chunk.parts.find((p) => match.offset >= p.start && match.offset + match.length <= p.start + p.length);
+  if (!part) return null;
+  const item = texts.get(part.id);
+  const offset = part.offset + match.offset - part.start;
+  const word = item.text.slice(offset, offset + match.length);
+  if (!word.trim() || isIgnoredWord(word)) return null;
+  const suggestions = rankSuggestions(word, (match.replacements || []).slice(0, 8).map((r) => r.value));
+  return { nodeId: part.id, offset, word, suggestions };
+}
+
+function isIgnoredWord(word) {
+  const key = word.toLowerCase();
+  if (ignoredThisSession.has(key)) return true;
+  if (state.settings.dictionary.some((entry) => entry.toLowerCase() === key)) return true;
+  return state.settings.skipCodeLike && (/\d/.test(word) || /\p{Ll}\p{Lu}/u.test(word));
+}
+
+/**
+ * LanguageTool doesn't order suggestions by how the word was mistyped, so "acount" gets "amount" first.
+ * Re-rank them by typing-mistake distance: swapped neighbours ("emial") and missing or doubled letters
+ * ("acount") are the most common typos, a forgotten letter is likelier than an extra one, and a lowercase typo
+ * is rarely meant to be an acronym or a name. On 108 common typos this puts the intended word first 104 times
+ * (LanguageTool's own order: 96), and in the top three every time.
+ */
+function rankSuggestions(word, suggestions) {
+  return [...new Set(suggestions)]
+    .filter((s) => s && s !== word)
+    .map((s, index) => ({ s, index, distance: typoDistance(word, s) }))
+    .sort((a, b) => a.distance - b.distance || a.index - b.index)
+    .slice(0, 5)
+    .map((x) => x.s);
+}
+
+function typoDistance(word, suggestion) {
+  const a = word.toLowerCase();
+  const b = suggestion.toLowerCase();
+  const d = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
+  for (let i = 0; i <= a.length; i++) d[i][0] = i;
+  for (let j = 0; j <= b.length; j++) d[0][j] = j * 0.9;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const extra = a[i - 1] === a[i - 2] || a[i - 1] === a[i] ? 0.5 : 1; // typed a letter too many
+      const missing = b[j - 1] === b[j - 2] || b[j - 1] === b[j] ? 0.5 : 0.9; // left a letter out
+      const changed = a[i - 1] === b[j - 1] ? 0 : 1;
+      let best = Math.min(d[i - 1][j] + extra, d[i][j - 1] + missing, d[i - 1][j - 1] + changed);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1] && a[i - 1] !== a[i - 2]) {
+        best = Math.min(best, d[i - 2][j - 2] + 0.5); // swapped two letters
+      }
+      d[i][j] = best;
+    }
+  }
+  let distance = d[a.length][b.length];
+  if (word === word.toLowerCase() && suggestion !== suggestion.toLowerCase()) {
+    distance += suggestion.length > 1 && suggestion === suggestion.toUpperCase() ? 1.5 : 0.5;
+  }
+  if (/\s/.test(suggestion) && !/\s/.test(word)) distance += 0.5;
+  return distance;
+}
+
+function groupMatches(matches) {
+  const groups = new Map();
+  for (const match of matches) {
+    let group = groups.get(match.word);
+    if (!group) {
+      group = { word: match.word, suggestions: match.suggestions, replacement: match.suggestions[0] || '', occurrences: [], cursor: 0 };
+      groups.set(match.word, group);
+    }
+    group.occurrences.push({ nodeId: match.nodeId, offset: match.offset });
+  }
+  return [...groups.values()];
+}
+
+function canFix(group) {
+  const replacement = group.replacement.trim();
+  return Boolean(replacement) && replacement !== group.word;
+}
+
+async function fixGroups(groups) {
+  const fixes = [];
+  for (const group of groups.filter(canFix)) {
+    for (const o of group.occurrences) {
+      fixes.push({ nodeId: o.nodeId, offset: o.offset, word: group.word, replacement: group.replacement.trim() });
+    }
+  }
+  if (!fixes.length) return;
+  state.spell.busy = true;
+  state.spell.notice = null;
+  renderSpell();
+  try {
+    absorbFixResults(await call('applyFixes', { fixes }));
+  } catch (error) {
+    state.spell.notice = { type: 'error', text: error.message };
+  }
+  state.spell.busy = false;
+  renderSpell();
+}
+
+/** Drops fixed mistakes from the list and moves the remaining ones to where they now are in the text. */
+function absorbFixResults(results) {
+  const spell = state.spell;
+  const key = (nodeId, offset) => `${nodeId}:${offset}`;
+  const fixedKeys = new Set();
+  const fixedByNode = new Map();
+  const failures = new Map();
+  for (const r of results) {
+    if (r.ok) {
+      fixedKeys.add(key(r.nodeId, r.offset));
+      fixedByNode.set(r.nodeId, [...(fixedByNode.get(r.nodeId) || []), r]);
+    } else {
+      failures.set(key(r.nodeId, r.offset), r.reason || "Couldn't fix this one");
+    }
+  }
+  for (const [nodeId, fixed] of fixedByNode) {
+    const item = spell.texts.get(nodeId);
+    for (const r of [...fixed].sort((a, b) => b.at - a.at)) {
+      item.text = item.text.slice(0, r.at) + r.replacement + item.text.slice(r.at + r.word.length);
+    }
+  }
+  for (const group of spell.groups) {
+    group.occurrences = group.occurrences.filter((o) => !fixedKeys.has(key(o.nodeId, o.offset)));
+    for (const o of group.occurrences) {
+      const reason = failures.get(key(o.nodeId, o.offset));
+      if (reason) o.error = reason;
+      const shift = (fixedByNode.get(o.nodeId) || [])
+        .filter((r) => r.at < o.offset)
+        .reduce((sum, r) => sum + r.replacement.length - r.word.length, 0);
+      o.offset += shift;
+    }
+    group.cursor = Math.min(group.cursor, Math.max(0, group.occurrences.length - 1));
+  }
+  spell.groups = spell.groups.filter((group) => group.occurrences.length);
+  spell.fixed += fixedKeys.size;
+  if (failures.size) {
+    spell.notice = { type: 'warning', text: `${count(failures.size, 'mistake')} couldn't be fixed. The reason is shown below.` };
+  }
+}
+
+function dismissWord(word) {
+  const key = word.toLowerCase();
+  const before = state.spell.groups ? state.spell.groups.length : 0;
+  if (state.spell.groups) state.spell.groups = state.spell.groups.filter((g) => g.word.toLowerCase() !== key);
+  if (state.spell.groups) state.spell.dismissed += before - state.spell.groups.length;
+}
+
+function ignoreWord(word) {
+  ignoredThisSession.add(word.toLowerCase());
+  dismissWord(word);
+  renderSpell();
+}
+
+function learnWord(word) {
+  word = word.trim();
+  if (!word) return;
+  const dictionary = state.settings.dictionary;
+  if (!dictionary.some((entry) => entry.toLowerCase() === word.toLowerCase())) {
+    state.settings.dictionary = [...dictionary, word].sort((a, b) => a.localeCompare(b));
+    saveSettings();
+  }
+  dismissWord(word);
+  renderSpell();
+  renderDictionary();
+}
+
+function unlearnWord(word) {
+  state.settings.dictionary = state.settings.dictionary.filter((entry) => entry !== word);
+  saveSettings();
+  renderDictionary();
+}
+
+async function showOccurrence(group, step) {
+  const n = group.occurrences.length;
+  group.cursor = (group.cursor + step + n) % n;
+  if (step) renderSpell();
+  try {
+    await call('focus', { nodeId: group.occurrences[group.cursor].nodeId });
+  } catch (error) {
+    state.spell.notice = { type: 'error', text: error.message };
+    renderSpell();
+  }
+}
+
+// ------------------------------------------------------------------------------------------- translation
+
+async function translateScreens() {
+  const settings = state.settings;
+  const target = languageName(TRANSLATE_LANGUAGES, settings.translateTo);
+  const setWorking = (message, progress) => {
+    state.translate = { status: 'working', message, progress };
+    renderTranslate();
+  };
+  setWorking('Reading text layers…');
+  try {
+    if (settings.translator === 'google-cloud' && !settings.googleKey.trim()) {
+      throw new Error('Add your Google Cloud API key in Settings, or switch to the free Google Translate.');
+    }
+    const collected = await call('collect', {
+      purpose: 'translate',
+      scope: state.selection.count ? 'selection' : 'page',
+      skipHidden: settings.skipHidden,
+      skipLorem: settings.skipLorem,
+    });
+    const phrases = phrasesToTranslate(collected.items);
+    if (!phrases.length) {
+      state.translate = { status: 'empty' };
+      renderTranslate();
+      return;
+    }
+
+    const translations = await translatePhrases(phrases, settings.translateFrom, settings.translateTo, {
+      progress: (done) => setWorking(`Translating ${done} of ${count(phrases.length, 'phrase')}…`, done / phrases.length),
+      status: (message) => setWorking(message, state.translate.progress),
+    });
+    setWorking('Updating layers…', 1);
+    const items = collected.items.map((item) => ({
+      id: item.id,
+      text: item.text,
+      screen: item.screen,
+      units: translationUnits(item.runs, translations),
+    }));
+    const result = await call('applyTranslations', {
+      items,
+      duplicate: settings.duplicate,
+      rootIds: collected.rootIds,
+      label: target,
+    });
+    const spellNote = result.changed ? followTranslation(settings.translateTo) : '';
+    if (result.changed && !result.copies) state.spell = { status: 'idle' }; // the old results point at text that changed
+    state.translate = { status: 'done', result, target, screenCount: collected.screenCount, spellNote };
+  } catch (error) {
+    state.translate = { status: 'error', error: error.message };
+  }
+  renderTranslate();
+  renderSpell();
+}
+
+function linesOf(runs) {
+  const lines = [];
+  for (const run of runs) (lines[run.line] = lines[run.line] || []).push(run);
+  return lines.filter(Boolean);
+}
+
+const lineText = (line) => line.map((run) => run.text).join('').trim();
+
+/** Every phrase to translate: each run on its own and, for lines that mix styles, the whole line too. */
+function phrasesToTranslate(items) {
+  const phrases = new Set();
+  for (const item of items) {
+    for (const line of linesOf(item.runs)) {
+      for (const run of line) if (LETTER.test(run.text)) phrases.add(run.text.trim());
+      if (styledPhrases(line)) phrases.add(lineText(line));
+    }
+  }
+  return [...phrases].filter((phrase) => !NOT_TRANSLATED.test(phrase));
+}
+
+/**
+ * For a line like "Agree to our [Terms] and [Privacy Policy]" (links styled differently), marks the runs as
+ * 'styled' phrases or the 'plain' text between them. Returns null when the line isn't laid out that way.
+ */
+function styledPhrases(line) {
+  if (line.length < 2) return null;
+  const weight = new Map();
+  for (const run of line) weight.set(run.style, (weight.get(run.style) || 0) + run.text.length);
+  const plain = [...weight].sort((a, b) => b[1] - a[1])[0][0];
+  const kinds = line.map((run) => (run.style === plain ? 'plain' : 'styled'));
+  const valid = kinds.every((kind, i) => kind !== kinds[i - 1] && (kind === 'plain' || line[i].text.trim()));
+  return valid ? kinds : null;
+}
+
+/**
+ * Translating a mixed-style line run by run gives clumsy grammar ("notre Conditions" instead of "nos Conditions").
+ * Instead, translate the whole line and find each styled phrase's translation inside it, in order; the text in
+ * between goes to the plain runs. Returns each run's new text, or null if a phrase can't be found.
+ */
+function alignLine(line, kinds, translations) {
+  const full = translations.get(lineText(line));
+  if (!full) return null;
+  const lower = full.toLowerCase();
+  const pieces = [];
+  let position = 0;
+  let plainRun = -1; // the plain run that gets the text in front of the next styled phrase
+  for (let i = 0; i < line.length; i++) {
+    if (kinds[i] === 'plain') {
+      plainRun = i;
+      continue;
+    }
+    const phrase = line[i].text.trim();
+    const translated = LETTER.test(phrase) ? translations.get(phrase) : phrase;
+    const at = translated ? lower.indexOf(translated.toLowerCase(), position) : -1;
+    if (at < 0) return null;
+    const before = full.slice(position, at);
+    if (plainRun >= 0) pieces[plainRun] = before;
+    else if (before.trim()) return null; // words with no plain run to hold them
+    pieces[i] = full.slice(at, at + translated.length);
+    position = at + translated.length;
+    plainRun = -1;
+  }
+  const rest = full.slice(position);
+  if (plainRun >= 0) pieces[plainRun] = rest;
+  else if (rest.trim()) return null;
+  return pieces;
+}
+
+/** Replaces whole runs, so spacing follows the translation, while the line keeps its indent and trailing space. */
+function alignedUnits(line, pieces) {
+  if (!pieces) return null;
+  const units = [];
+  for (let i = 0; i < line.length; i++) {
+    const run = line[i];
+    const lead = i === 0 ? run.text.length - run.text.trimStart().length : 0;
+    const trail = i === line.length - 1 ? run.text.length - run.text.trimEnd().length : 0;
+    const text = run.text.slice(lead, run.text.length - trail);
+    if (!text) {
+      if (pieces[i].trim()) return null; // nowhere to put these words
+      continue;
+    }
+    units.push({ start: run.start + lead, end: run.end - trail, text, translated: pieces[i] });
+  }
+  return units;
+}
+
+/** The ranges of a text layer to replace, with their translations. */
+function translationUnits(runs, translations) {
+  const units = [];
+  for (const line of linesOf(runs)) {
+    const kinds = styledPhrases(line);
+    const aligned = kinds && alignedUnits(line, alignLine(line, kinds, translations));
+    if (aligned) {
+      units.push(...aligned);
+      continue;
+    }
+    for (const run of line) {
+      if (!LETTER.test(run.text)) continue;
+      const text = run.text.trim();
+      const start = run.start + run.text.indexOf(text);
+      units.push({ start, end: start + text.length, text, translated: translations.get(text) || text });
+    }
+  }
+  return units.filter((unit) => unit.translated !== unit.text);
+}
+
+async function translatePhrases(phrases, from, to, on) {
+  const service = state.settings.translator === 'google-cloud' ? googleCloud : googleFree;
+  const batches = [];
+  let batch = [];
+  let size = 0;
+  for (const phrase of phrases) {
+    if (batch.length && (size + phrase.length + 1 > service.maxChars || batch.length >= service.maxItems)) {
+      batches.push(batch);
+      batch = [];
+      size = 0;
+    }
+    batch.push(phrase);
+    size += phrase.length + 1;
+  }
+  if (batch.length) batches.push(batch);
+
+  const translations = new Map();
+  let next = 0;
+  let done = 0;
+  const worker = async () => {
+    while (next < batches.length) {
+      const current = batches[next++];
+      const output = await service.translate(current, from, to, on.status);
+      current.forEach((phrase, i) => translations.set(phrase, String(output[i] || '').trim() || phrase));
+      done += current.length;
+      on.progress(done);
+    }
+  };
+  await Promise.all([worker(), worker()]);
+  return translations;
+}
+
+const googleFree = {
+  maxChars: 1800,
+  maxItems: 80,
+  async translate(batch, from, to, onStatus) {
+    // One phrase per line: Google keeps the lines, so a whole batch goes in a single request.
+    const lines = (await googleFreeRequest(batch.join('\n'), from, to, onStatus)).split('\n');
+    if (lines.length === batch.length) return lines;
+    const output = []; // Google merged or split a line: translate the batch phrase by phrase instead.
+    for (const phrase of batch) output.push(await googleFreeRequest(phrase, from, to, onStatus));
+    return output;
+  },
+};
+
+async function googleFreeRequest(text, from, to, onStatus) {
+  const url = `${GOOGLE_FREE_URL}?client=gtx&dt=t&sl=${encodeURIComponent(from)}&tl=${encodeURIComponent(to)}`;
+  const response = await request(url, { method: 'POST', body: new URLSearchParams({ q: text }) }, 'Google Translate', onStatus);
+  const data = await response.json();
+  return (data[0] || []).map((sentence) => sentence[0] || '').join('');
+}
+
+const googleCloud = {
+  maxChars: 4500,
+  maxItems: 100,
+  async translate(batch, from, to, onStatus) {
+    const body = { q: batch, target: to, format: 'text' };
+    if (from !== 'auto') body.source = from;
+    const url = `${GOOGLE_CLOUD_URL}?key=${encodeURIComponent(state.settings.googleKey.trim())}`;
+    const init = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+    const data = await (await request(url, init, 'Google Cloud Translation', onStatus)).json();
+    return data.data.translations.map((t) => t.translatedText);
+  },
+};
+
+/** After translating, spell-check in the new language (unless spell check is on auto-detect anyway). */
+function followTranslation(target) {
+  const current = state.settings.spellLang;
+  if (current === 'auto') return '';
+  const next = target === 'en' ? preferredVariants().split(',')[0] : SPELL_LANGUAGE_FOR[target] || 'auto';
+  if (next === current) return '';
+  state.settings.spellLang = next;
+  $('#spell-lang').value = next;
+  saveSettings();
+  return next === 'auto'
+    ? 'Spell check will now detect the language automatically.'
+    : `Spell check will now use ${languageName(SPELL_LANGUAGES, next)}.`;
+}
+
+// ------------------------------------------------------------------------------------------- rendering
+
+function render() {
+  for (const tab of ['spell', 'translate', 'settings']) $(`#view-${tab}`).hidden = state.tab !== tab;
+  document.querySelectorAll('[data-tab]').forEach((el) => el.setAttribute('aria-selected', String(el.dataset.tab === state.tab)));
+  $('#selection').hidden = state.tab === 'settings';
+  renderSelection();
+  renderSpell();
+  renderTranslate();
+  renderDictionary();
+}
+
+function renderSelection() {
+  const s = state.selection;
+  let title;
+  let detail;
+  if (!s.count) {
+    title = 'Nothing selected';
+    detail = `The whole page “${s.page}” will be used`;
+  } else if (s.count === 1) {
+    title = s.name || 'Untitled';
+    detail = `${s.kind} · ${count(s.texts, 'text layer')}`;
+  } else {
+    title = `${s.count} ${s.screens ? 'screens' : 'layers'} selected`;
+    detail = count(s.texts, 'text layer');
+  }
+  const el = $('#selection');
+  el.classList.toggle('is-empty', !s.count);
+  el.innerHTML = `
+    <div class="selection-icon">${s.count ? ICONS.frame : ICONS.cursor}</div>
+    <div class="selection-text">
+      <div class="selection-title">${escapeHTML(title)}</div>
+      <div class="selection-detail">${escapeHTML(detail)}</div>
+    </div>`;
+  updateButtons();
+}
+
+function updateButtons() {
+  const wholePage = !state.selection.count;
+  const busy = state.spell.status === 'working' || state.spell.busy || state.translate.status === 'working';
+  const target = languageName(TRANSLATE_LANGUAGES, state.settings.translateTo);
+  $('#check').disabled = busy;
+  $('#check').classList.toggle('btn-primary', !(state.spell.status === 'done' && state.spell.groups.length));
+  $('#check').textContent = wholePage ? 'Check the whole page' : 'Check spelling';
+  $('#translate').disabled = busy;
+  $('#translate').textContent = wholePage ? `Translate the whole page to ${target}` : `Translate to ${target}`;
+}
+
+function renderSpell() {
+  const spell = state.spell;
+  const el = $('#spell-results');
+  if (spell.status === 'idle') {
+    el.innerHTML = stateHTML({
+      icon: ICONS.spellcheck,
+      tone: 'neutral',
+      title: 'Check your screens for typos',
+      text: 'Select the screens to check, then press the button above. Mistakes can be fixed one by one or all at once.',
+    });
+  } else if (spell.status === 'working') {
+    el.innerHTML = workingHTML(spell.message, spell.progress);
+  } else if (spell.status === 'error') {
+    el.innerHTML = errorHTML(spell.error, 'retry-spell');
+  } else if (spell.status === 'empty') {
+    el.innerHTML = stateHTML({
+      icon: ICONS.text,
+      tone: 'neutral',
+      title: 'No text to check',
+      text: 'The selection has no text layers.',
+      extra: skippedText(spell.run),
+    });
+  } else if (spell.groups.length) {
+    el.innerHTML = issuesHTML(spell);
+  } else {
+    el.innerHTML = doneHTML(spell);
+  }
+  renderFooter();
+  updateButtons();
+}
+
+function doneHTML(spell) {
+  const run = spell.run;
+  const notice = spell.notice ? noticeHTML(spell.notice) : '';
+  if (spell.fixed) {
+    return stateHTML({
+      icon: ICONS.check,
+      tone: 'success',
+      title: 'All spelling mistakes are fixed!',
+      text: `Fixed ${count(spell.fixed, 'mistake')}. Press ${UNDO_KEYS} in Figma to undo.`,
+      action: { name: 'recheck', label: 'Check again' },
+    }) + notice;
+  }
+  if (spell.dismissed) {
+    return stateHTML({
+      icon: ICONS.check,
+      tone: 'success',
+      title: 'Nothing left to fix',
+      text: 'The remaining words were ignored or added to your dictionary.',
+      action: { name: 'recheck', label: 'Check again' },
+    }) + notice;
+  }
+  const language = spell.languages.length ? ` · ${spell.languages.join(', ')}` : '';
+  return stateHTML({
+    icon: ICONS.check,
+    tone: 'success',
+    title: 'Yes, these spellings are correct!',
+    text: `Checked ${count(run.textCount, 'text layer')} in ${count(run.screenCount, 'screen')}${language}`,
+    extra: skippedText(run),
+    action: { name: 'recheck', label: 'Check again' },
+  });
+}
+
+function issuesHTML(spell) {
+  const mistakes = spell.groups.reduce((n, group) => n + group.occurrences.length, 0);
+  const layers = new Set(spell.groups.flatMap((group) => group.occurrences.map((o) => o.nodeId))).size;
+  const title = mistakes === 1 ? '1 spelling needs to be fixed' : `${mistakes} spellings need to be fixed`;
+  const language = spell.languages.length ? ` · ${spell.languages.join(', ')}` : '';
+  return `
+    <div class="summary">
+      <span class="summary-icon">${ICONS.alert}</span>
+      <div>
+        <div class="summary-title">${title}</div>
+        <div class="summary-text">In ${count(layers, 'text layer')} of ${spell.run.textCount} checked${escapeHTML(language)}</div>
+      </div>
+    </div>
+    ${spell.notice ? noticeHTML(spell.notice) : ''}
+    <div class="issues">${spell.groups.map(issueHTML).join('')}</div>`;
+}
+
+function issueHTML(group, index) {
+  const busy = state.spell.busy ? ' disabled' : '';
+  const n = group.occurrences.length;
+  const occurrence = group.occurrences[group.cursor];
+  const item = state.spell.texts.get(occurrence.nodeId);
+  const context = contextAround(item.text, occurrence.offset, group.word.length);
+  const word = escapeHTML(group.word);
+  const chips = group.suggestions.length > 1
+    ? `<div class="chips">${group.suggestions.map((s) => `<button class="chip" data-action="pick" data-value="${escapeHTML(s)}" aria-pressed="${s === group.replacement}"${busy}>${escapeHTML(s)}</button>`).join('')}</div>`
+    : group.suggestions.length ? '' : '<div class="issue-hint">No suggestions. Type the correct spelling above.</div>';
+  const pager = n > 1
+    ? `<span class="issue-count">${group.cursor + 1} of ${n}</span><button class="link-btn" data-action="next" title="Show the next place" aria-label="Show the next place">${ICONS.chevron}</button>`
+    : '';
+  return `
+    <article class="issue" data-index="${index}">
+      <div class="issue-main">
+        <span class="issue-word" title="${word}">${word}</span>
+        <span class="issue-arrow">${ICONS.arrow}</span>
+        <input class="input issue-input" value="${escapeHTML(group.replacement)}" placeholder="Correct spelling" spellcheck="false" aria-label="Replace ${word} with"${busy}>
+        <button class="btn btn-small" data-action="fix"${canFix(group) && !busy ? '' : ' disabled'}>Fix</button>
+      </div>
+      ${chips}
+      <button class="issue-context" data-action="focus" title="Show in Figma">${escapeHTML(context.before)}<mark>${escapeHTML(context.word)}</mark>${escapeHTML(context.after)}</button>
+      <div class="issue-meta">
+        <span class="issue-where">${ICONS.frameSmall}<span>${escapeHTML(item.screen)}</span>${pager}</span>
+        <span class="issue-actions">
+          <button class="link-btn" data-action="ignore"${busy}>Ignore</button>
+          <button class="link-btn" data-action="learn"${busy}>Add to dictionary</button>
+        </span>
+      </div>
+      ${occurrence.error ? `<div class="issue-error">${escapeHTML(occurrence.error)}</div>` : ''}
+    </article>`;
+}
+
+/** A short snippet of the text around a mistake, cut at word boundaries. */
+function contextAround(text, offset, length) {
+  const flat = text.replace(/[\r\n\u2028\u2029]/g, ' ');
+  let start = Math.max(0, offset - 32);
+  let end = Math.min(flat.length, offset + length + 32);
+  if (start > 0) {
+    const space = flat.indexOf(' ', start);
+    if (space !== -1 && space < offset) start = space + 1;
+  }
+  if (end < flat.length) {
+    const space = flat.lastIndexOf(' ', end);
+    if (space > offset + length) end = space;
+  }
+  return {
+    before: (start > 0 ? '…' : '') + flat.slice(start, offset),
+    word: flat.slice(offset, offset + length),
+    after: flat.slice(offset + length, end) + (end < flat.length ? '…' : ''),
+  };
+}
+
+function renderFooter() {
+  const footer = $('#footer');
+  const spell = state.spell;
+  footer.hidden = !(state.tab === 'spell' && spell.status === 'done' && spell.groups.length);
+  if (footer.hidden) return;
+  const fixable = spell.groups.filter(canFix);
+  const mistakes = fixable.reduce((n, group) => n + group.occurrences.length, 0);
+  const unfixable = spell.groups.length - fixable.length;
+  const label = spell.busy ? 'Fixing…' : mistakes === 1 ? 'Fix 1 mistake' : mistakes ? `Fix all ${mistakes} mistakes` : 'Type corrections to fix';
+  footer.innerHTML = `
+    <button class="btn btn-primary btn-block" data-action="fix-all"${mistakes && !spell.busy ? '' : ' disabled'}>${label}</button>
+    ${unfixable ? `<div class="footer-hint">${count(unfixable, 'word')} without a correction will be left as is.</div>` : ''}`;
+}
+
+function renderTranslate() {
+  const t = state.translate;
+  const el = $('#translate-results');
+  if (t.status === 'idle') el.innerHTML = '';
+  else if (t.status === 'working') el.innerHTML = workingHTML(t.message, t.progress);
+  else if (t.status === 'error') el.innerHTML = errorHTML(t.error, 'translate');
+  else if (t.status === 'empty') {
+    el.innerHTML = stateHTML({ icon: ICONS.text, tone: 'neutral', title: 'No text to translate', text: 'The selection has no text layers with words in them.' });
+  } else el.innerHTML = translatedHTML(t);
+  $('#translate-note').innerHTML = scriptNoteHTML(state.settings.translateTo);
+  updateButtons();
+}
+
+function translatedHTML(t) {
+  const { changed, skipped, copies } = t.result;
+  const warning = skipped.length
+    ? noticeHTML({ type: 'warning', text: `${count(skipped.length, 'layer')} skipped: ${summarizeReasons(skipped)}.` })
+    : '';
+  if (!changed) {
+    return stateHTML({ icon: ICONS.globe, tone: 'neutral', title: 'Nothing was changed', text: `The text is already in ${t.target}.` }) + warning;
+  }
+  return stateHTML({
+    icon: ICONS.check,
+    tone: 'success',
+    title: copies ? `Created a ${t.target} copy` : `Changed to ${t.target}`,
+    text: copies
+      ? `Translated ${count(changed, 'text layer')} in ${count(copies, 'copy', 'copies')} placed below the originals.`
+      : `Translated ${count(changed, 'text layer')} in ${count(t.screenCount, 'screen')}. Press ${UNDO_KEYS} in Figma to undo.`,
+    extra: t.spellNote,
+  }) + warning;
+}
+
+function summarizeReasons(skipped) {
+  const reasons = new Map();
+  for (const s of skipped) reasons.set(s.reason, (reasons.get(s.reason) || 0) + 1);
+  return [...reasons].map(([reason, n]) => (n > 1 ? `${reason} (${n})` : reason)).join('; ');
+}
+
+function scriptNoteHTML(code) {
+  const name = languageName(TRANSLATE_LANGUAGES, code);
+  const notes = [];
+  if (NON_LATIN.has(code)) notes.push(`${name} uses its own alphabet. Make sure your fonts include its characters (Noto Sans fonts cover most languages).`);
+  if (RIGHT_TO_LEFT.has(code)) notes.push(`${name} is written right to left, so you may want to change the text alignment.`);
+  return notes.length ? noticeHTML({ type: 'info', text: notes.join(' ') }) : '';
+}
+
+function skippedText(run) {
+  const parts = [];
+  if (run.hidden) parts.push(count(run.hidden, 'hidden layer'));
+  if (run.lorem) parts.push(count(run.lorem, 'Lorem ipsum layer'));
+  return parts.length ? `Skipped ${parts.join(' and ')}.` : '';
+}
+
+function stateHTML({ icon, tone, title, text, extra, action }) {
+  return `
+    <div class="state">
+      <div class="state-icon ${tone}">${icon}</div>
+      <h2 class="state-title">${escapeHTML(title)}</h2>
+      ${text ? `<p class="state-text">${escapeHTML(text)}</p>` : ''}
+      ${extra ? `<p class="state-text">${escapeHTML(extra)}</p>` : ''}
+      ${action ? `<button class="btn" data-action="${action.name}">${escapeHTML(action.label)}</button>` : ''}
+    </div>`;
+}
+
+function workingHTML(message, progress) {
+  const bar = typeof progress === 'number' ? `<div class="progress"><div style="width: ${Math.round(progress * 100)}%"></div></div>` : '';
+  return `<div class="working"><div class="spinner"></div><div>${escapeHTML(message || 'Working…')}</div>${bar}</div>`;
+}
+
+function errorHTML(message, retryAction) {
+  return `
+    <div class="state">
+      <div class="state-icon danger">${ICONS.alertLarge}</div>
+      <h2 class="state-title">Something went wrong</h2>
+      <p class="state-text">${escapeHTML(message)}</p>
+      <button class="btn" data-action="${retryAction}">Try again</button>
+    </div>`;
+}
+
+function noticeHTML(notice) {
+  return `<div class="notice ${notice.type}">${escapeHTML(notice.text)}</div>`;
+}
+
+function renderDictionary() {
+  const words = state.settings.dictionary;
+  $('#dictionary').innerHTML = words.length
+    ? words.map((w) => `<span class="word-chip">${escapeHTML(w)}<button data-action="unlearn" data-word="${escapeHTML(w)}" title="Remove" aria-label="Remove ${escapeHTML(w)}">${ICONS.close}</button></span>`).join('')
+    : '<span class="help">No words yet.</span>';
+}
+
+function fillSelect(select, options, popular) {
+  const html = (list) => list.map(([code, name]) => `<option value="${code}">${escapeHTML(name)}</option>`).join('');
+  if (!popular) {
+    select.innerHTML = html(options);
+    return;
+  }
+  const top = popular.map((code) => options.find(([c]) => c === code)).filter(Boolean);
+  const rest = options.filter(([code]) => code === 'auto');
+  select.innerHTML = html(rest) + `<optgroup label="Popular">${html(top)}</optgroup><optgroup label="All languages">${html(options.filter(([code]) => code !== 'auto'))}</optgroup>`;
+}
+
+function fillSettingsForm() {
+  document.querySelectorAll('[data-setting]').forEach((el) => {
+    const value = state.settings[el.dataset.setting];
+    if (el.type === 'checkbox') el.checked = Boolean(value);
+    else if (el.type === 'radio') el.checked = el.value === value;
+    else el.value = value == null ? '' : value;
+  });
+  $('#google-key-field').hidden = state.settings.translator !== 'google-cloud';
+}
+
+function updateSetting(el) {
+  const name = el.dataset.setting;
+  if (el.type === 'radio' && !el.checked) return;
+  state.settings[name] = el.type === 'checkbox' ? el.checked : el.value;
+  saveSettings();
+  if (name === 'translator') $('#google-key-field').hidden = el.value !== 'google-cloud';
+  if (name === 'translateTo') renderTranslate();
+}
+
+// ------------------------------------------------------------------------------------------- events
+
+function groupFor(el) {
+  const card = el.closest('.issue');
+  return card ? state.spell.groups[Number(card.dataset.index)] : null;
+}
+
+document.addEventListener('click', (event) => {
+  const el = event.target.closest('[data-action]');
+  if (!el || el.disabled) return;
+  const group = groupFor(el);
+  switch (el.dataset.action) {
+    case 'tab':
+      state.tab = el.dataset.tab;
+      render();
+      break;
+    case 'check':
+      checkSpelling();
+      break;
+    case 'recheck':
+      checkSpelling(state.spell.run);
+      break;
+    case 'retry-spell':
+      checkSpelling(state.spell.rerun);
+      break;
+    case 'fix':
+      fixGroups([group]);
+      break;
+    case 'fix-all':
+      fixGroups(state.spell.groups);
+      break;
+    case 'pick':
+      group.replacement = el.dataset.value;
+      renderSpell();
+      break;
+    case 'focus':
+      showOccurrence(group, 0);
+      break;
+    case 'next':
+      showOccurrence(group, 1);
+      break;
+    case 'ignore':
+      ignoreWord(group.word);
+      break;
+    case 'learn':
+      learnWord(group.word);
+      break;
+    case 'unlearn':
+      unlearnWord(el.dataset.word);
+      break;
+    case 'translate':
+      translateScreens();
+      break;
+  }
+});
+
+document.addEventListener('input', (event) => {
+  const el = event.target;
+  if (el.matches('.issue-input')) {
+    // Update in place rather than re-rendering, so the field keeps focus while typing.
+    const group = groupFor(el);
+    const card = el.closest('.issue');
+    group.replacement = el.value;
+    card.querySelector('[data-action="fix"]').disabled = !canFix(group);
+    card.querySelectorAll('.chip').forEach((chip) => chip.setAttribute('aria-pressed', String(chip.dataset.value === el.value)));
+    renderFooter();
+  } else if (el.dataset.setting) {
+    updateSetting(el);
+  }
+});
+
+document.addEventListener('change', (event) => {
+  if (event.target.dataset.setting) updateSetting(event.target);
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && event.target.matches('.issue-input') && !state.spell.busy) {
+    fixGroups([groupFor(event.target)]);
+  }
+});
+
+document.addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (event.target.dataset.form === 'add-word') {
+    learnWord($('#new-word').value);
+    $('#new-word').value = '';
+  }
+});
+
+// Drag the bottom-right corner to resize the window.
+const corner = $('#corner');
+const resizeTo = (event, save) => call('resize', { width: event.clientX + 6, height: event.clientY + 6, save }).catch(() => {});
+corner.addEventListener('pointerdown', (event) => {
+  corner.setPointerCapture(event.pointerId);
+  corner.onpointermove = (e) => resizeTo(e, false);
+});
+corner.addEventListener('pointerup', (event) => {
+  corner.onpointermove = null;
+  corner.releasePointerCapture(event.pointerId);
+  resizeTo(event, true);
+});
+
+// ------------------------------------------------------------------------------------------- start
+
+async function init() {
+  fillSelect($('#spell-lang'), SPELL_LANGUAGES);
+  fillSelect($('#translate-from'), [['auto', 'Detect language'], ...TRANSLATE_LANGUAGES], POPULAR_LANGUAGES);
+  fillSelect($('#translate-to'), TRANSLATE_LANGUAGES, POPULAR_LANGUAGES);
+  try {
+    const { settings, selection } = await call('init');
+    state.settings = { ...DEFAULT_SETTINGS, ...(settings || {}) };
+    state.selection = selection;
+  } catch (error) {
+    console.error('Fix Spellings: could not load settings', error);
+  }
+  fillSettingsForm();
+  render();
+}
+
+init();
+</script>
+</body>
+</html>

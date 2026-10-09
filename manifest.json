@@ -1,0 +1,22 @@
+{
+  "name": "Fix Spellings",
+  "id": "1690497944717212510",
+  "api": "1.0.0",
+  "main": "code.js",
+  "ui": "ui.html",
+  "capabilities": [],
+  "enableProposedApi": false,
+  "documentAccess": "dynamic-page",
+  "editorType": [
+    "figma"
+  ],
+  "networkAccess": {
+    "allowedDomains": [
+      "https://api.languagetool.org",
+      "https://api.languagetoolplus.com",
+      "https://translate.googleapis.com",
+      "https://translation.googleapis.com"
+    ],
+    "reasoning": "The text of the selected layers is sent to LanguageTool to check its spelling, and to Google Translate when you change its language."
+  }
+}
