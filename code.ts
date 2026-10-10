@@ -1,4 +1,4 @@
-// Fix Spellings — main thread.
+// Filler Figma Plugin — main thread.
 //
 // This file runs in Figma's plugin sandbox: it can read and edit the document but cannot reach the network.
 // The UI (ui.html) talks to LanguageTool and Google Translate, and asks this file to collect text and apply
@@ -166,7 +166,7 @@ async function start() {
   } catch {
     // Use the default size.
   }
-  figma.showUI(__html__, { width: size.width, height: size.height, themeColors: true, title: 'Fix Spellings' });
+  figma.showUI(__html__, { width: size.width, height: size.height, themeColors: true, title: 'Filler Figma Plugin' });
   figma.ui.onmessage = onMessage;
   figma.on('selectionchange', postSelectionSoon);
   figma.on('currentpagechange', postSelectionSoon);

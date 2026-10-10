@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Fix Spellings</title>
+<title>Filler Figma Plugin</title>
 <style>
   :root {
     /* Figma injects --figma-color-* (light or dark theme) because the plugin opens with themeColors: true. */
@@ -2607,7 +2607,7 @@ async function init() {
     state.settings = { ...DEFAULT_SETTINGS, ...(settings || {}) };
     state.selection = selection;
   } catch (error) {
-    console.error('Fix Spellings: could not load settings', error);
+    console.error('Filler Figma Plugin: could not load settings', error);
   }
   fillSettingsForm();
   render();

@@ -1,5 +1,5 @@
 {
-  "name": "Fix-Spellings",
+  "name": "filler-figma-plugin",
   "version": "1.0.0",
   "description": "Check and fix spelling in Figma screens, and change their language.",
   "main": "code.js",

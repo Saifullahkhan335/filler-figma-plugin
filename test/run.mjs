@@ -1,4 +1,4 @@
-// End-to-end tests for the Fix Spellings plugin.
+// End-to-end tests for the Filler Figma Plugin plugin.
 //
 // Runs the plugin's real code.js and ui.html in headless Chrome. code.js works on a mock of the Figma plugin API
 // (mock-figma.js) holding the sample document in harness.html, and ui.html runs in an iframe connected to it the
@@ -62,7 +62,7 @@ await main();
 
 async function main() {
   mkdirSync(SCREENSHOTS, { recursive: true });
-  const profile = mkdtempSync(path.join(tmpdir(), 'fix-spellings-test-'));
+  const profile = mkdtempSync(path.join(tmpdir(), 'filler-figma-plugin-test-'));
   let browser;
   try {
     browser = await launchChrome(profile);

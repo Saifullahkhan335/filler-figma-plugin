@@ -1,4 +1,4 @@
-# Fix Spellings — Figma plugin
+# Filler Figma Plugin — Figma plugin
 
 Check the spelling of the screens you select, fix every mistake in one click, change the language of whole screens,
 and fill empty image placeholders (or add missing pictures) with pictures that match what the screen is about.
@@ -40,7 +40,7 @@ Development plugins run in the **Figma desktop app**.
 
 1. If you made this plugin with Figma's “New plugin…” command it is already imported. Otherwise, in Figma open
    **Plugins → Development → Import plugin from manifest…** and choose `manifest.json` in this folder.
-2. Open a design file, select some screens, then run **Plugins → Development → Fix Spellings**.
+2. Open a design file, select some screens, then run **Plugins → Development → Filler Figma Plugin**.
 
 `code.js` is built from `code.ts` and isn't stored in git, so in a fresh clone run `npm install` and
 `npm run build` first. Rebuild whenever you change `code.ts` (see below).
