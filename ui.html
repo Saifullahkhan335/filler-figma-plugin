@@ -235,6 +235,8 @@
     background: var(--bg-danger-tertiary);
   }
   .summary-icon { margin-top: 1px; color: var(--text-danger); }
+  .summary.is-neutral { background: var(--bg-secondary); }
+  .summary.is-neutral .summary-icon { margin-top: 2px; color: var(--icon-secondary); }
   .summary-title { font-weight: 600; }
   .summary-text { color: var(--text-secondary); }
   .results { display: flex; flex-direction: column; gap: 12px; }
@@ -297,6 +299,67 @@
   .issue-actions { display: flex; flex-shrink: 0; }
   .issue-error { color: var(--text-danger); font-size: 11px; }
 
+  /* Image placeholders */
+  .placeholder {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .placeholder.is-placed { border-color: var(--border-selected); }
+  .ph-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .ph-name {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-weight: 600;
+    text-align: left;
+  }
+  .ph-name > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .ph-name:hover > span { text-decoration: underline; }
+  .ph-name svg { color: var(--icon-secondary); }
+  .ph-size { display: flex; align-items: center; gap: 6px; flex-shrink: 0; color: var(--text-tertiary); font-size: 11px; }
+  .ph-kind { padding: 1px 6px; border-radius: 4px; background: var(--bg-secondary); color: var(--text-secondary); font-size: 10px; font-weight: 500; }
+  .segmented { display: flex; align-self: flex-start; gap: 2px; padding: 2px; border-radius: var(--radius); background: var(--bg-secondary); }
+  .segment { height: 22px; padding: 0 10px; border: 0; border-radius: 4px; background: none; color: var(--text-secondary); font-size: 11px; font-weight: 500; }
+  .segment:hover:not(:disabled) { color: var(--text); }
+  .segment[aria-pressed="true"] { background: var(--bg); color: var(--text); box-shadow: 0 0 0 1px var(--border); }
+  .ph-drawn { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; color: var(--text-secondary); font-size: 11px; }
+  .ph-actions { display: flex; align-items: center; flex-shrink: 0; gap: 4px; }
+  .ph-reason { color: var(--text-secondary); font-size: 11px; overflow-wrap: anywhere; }
+  .ph-search .input { height: 28px; }
+  .thumbs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .thumbs.is-wide { grid-template-columns: repeat(3, 1fr); }
+  .thumb {
+    position: relative;
+    aspect-ratio: 1;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: 4px;
+    background: var(--bg-secondary);
+  }
+  .thumbs.is-wide .thumb { aspect-ratio: 16 / 10; }
+  .thumbs.is-tall .thumb { aspect-ratio: 3 / 4; }
+  .thumbs.is-round .thumb { border-radius: 50%; }
+  .thumb img, .thumb svg { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .thumb:hover:not(:disabled) img, .thumb:hover:not(:disabled) svg { opacity: .85; }
+  .thumb[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--border-selected); }
+  .thumbs { padding: 4px; margin: -4px; } /* room for the selection ring */
+  .ph-status { display: flex; align-items: center; gap: 8px; min-height: 28px; color: var(--text-secondary); font-size: 11px; }
+  .ph-status .spinner { width: 14px; height: 14px; border-width: 1.5px; }
+  .ph-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .ph-credit { min-width: 0; color: var(--text-secondary); font-size: 11px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .ph-credit a { color: inherit; }
+  .ph-placed { display: inline-flex; align-items: center; gap: 4px; color: var(--text-success); font-size: 11px; font-weight: 500; }
+  .ph-error { color: var(--text-danger); font-size: 11px; }
+
   footer { flex-shrink: 0; padding: 12px; border-top: 1px solid var(--border); background: var(--bg); }
   .footer-hint { margin-top: 8px; color: var(--text-secondary); font-size: 11px; text-align: center; }
 
@@ -345,6 +408,7 @@
   <header class="topbar">
     <button class="tab" data-action="tab" data-tab="spell">Spelling</button>
     <button class="tab" data-action="tab" data-tab="translate">Change language</button>
+    <button class="tab" data-action="tab" data-tab="images">Images</button>
     <span class="spacer"></span>
     <button class="icon-btn" data-action="tab" data-tab="settings" title="Settings" aria-label="Settings">
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M2.5 4.5h6m3 0h2m-11 7h2m3 0h6"/><circle cx="10" cy="4.5" r="1.5"/><circle cx="6" cy="11.5" r="1.5"/></svg>
@@ -383,6 +447,12 @@
       <div class="help">Every text layer is translated. Bold words, links and colours keep their style.</div>
       <div id="translate-note"></div>
       <div id="translate-results" class="results"></div>
+    </section>
+
+    <section id="view-images" class="view" hidden>
+      <button id="find-placeholders" class="btn btn-primary btn-block" data-action="find-placeholders">Find placeholders and missing pictures</button>
+      <div class="help">Finds empty image boxes and places that are missing a picture, reads the text around each one, and suggests pictures that fit: profile pictures for people, photos for everything else.</div>
+      <div id="image-results" class="results"></div>
     </section>
 
     <section id="view-settings" class="view" hidden>
@@ -432,8 +502,27 @@
         </label>
       </div>
       <div class="section">
+        <div class="section-title">Images</div>
+        <label class="radio-card">
+          <input type="radio" name="imageSource" value="openverse" data-setting="imageSource">
+          <span>Openverse<small>Free, no key needed. Photos shared under Creative Commons licences.</small></span>
+        </label>
+        <label class="radio-card">
+          <input type="radio" name="imageSource" value="unsplash" data-setting="imageSource">
+          <span>Unsplash<small>Free with your own Unsplash access key. Polished, high-quality photos.</small></span>
+        </label>
+        <div id="unsplash-key-field" class="field">
+          <label class="field">
+            <span class="field-label">Unsplash access key</span>
+            <input class="input" type="password" data-setting="unsplashKey" autocomplete="off">
+          </label>
+          <div class="help">Get a free key by creating an app at unsplash.com/developers. New apps can search 50 times an hour. Paid Unsplash+ photos are never used.</div>
+        </div>
+        <div class="help">Drawn avatars and initials are made in the plugin, so they work without a key and are free to use anywhere.</div>
+      </div>
+      <div class="section">
         <div class="section-title">Privacy</div>
-        <div class="help">Only the text of the layers you check or translate leaves Figma: it is sent to LanguageTool for spelling and to Google for translation. Your settings and dictionary are stored on this computer.</div>
+        <div class="help">Only the text of the layers you check or translate leaves Figma: it is sent to LanguageTool for spelling and to Google for translation. To suggest images, a few search words taken from the text near each placeholder are sent to Openverse, or to Unsplash if you choose it. Names stay in Figma: drawn avatars are made in the plugin. Your settings, keys and dictionary are stored on this computer.</div>
       </div>
     </section>
   </main>
@@ -453,6 +542,9 @@ const LT_FREE_URL = 'https://api.languagetool.org/v2/check';
 const LT_PREMIUM_URL = 'https://api.languagetoolplus.com/v2/check';
 const GOOGLE_FREE_URL = 'https://translate.googleapis.com/translate_a/single';
 const GOOGLE_CLOUD_URL = 'https://translation.googleapis.com/language/translate/v2';
+const OPENVERSE_URL = 'https://api.openverse.org/v1/images/';
+const UNSPLASH_URL = 'https://api.unsplash.com';
+const UNSPLASH_UTM = 'utm_source=fix_spellings&utm_medium=referral'; // Unsplash asks apps to link back with these
 
 const CHUNK_SIZE = 6000; // characters per LanguageTool request
 const FREE_LIMIT = { requests: 18, bytes: 70000, windowMs: 60000 }; // the free API allows 20 requests and 75 KB a minute
@@ -460,6 +552,86 @@ const SHORT_TEXT = 80; // below this many characters, language detection is unre
 const UNDO_KEYS = /Mac/.test(navigator.platform || navigator.userAgent) ? '⌘Z' : 'Ctrl+Z';
 const NOT_TRANSLATED = /^(https?:\/\/|www\.)\S+$|^[^\s@]+@[^\s@]+\.[^\s@]+$/i;
 const LETTER = /\p{L}/u;
+const MAX_IMAGE_SIZE = 4096; // the largest image Figma accepts
+const AVATAR_SIZE = 120; // a square picture this small, next to a name, is a profile picture
+const PERSON_DISTANCE = 64; // how close a name has to be to a picture to be about it
+
+// Words that say nothing about what a picture should show: layer-name jargon, and the filler of UI copy.
+const LAYER_JARGON = new Set(('image images img imgs photo photos picture pictures pic pics avatar avatars thumbnail thumbnails thumb thumbs ' +
+  'cover covers banner banners hero placeholder placeholders media illustration illustrations artwork gallery rectangle ellipse frame ' +
+  'polygon shape container wrapper card bg background large small medium main top bottom left right default copy item headshot ' +
+  'headshots portrait portraits profile user author member face pfp userpic person').split(' '));
+const SCREEN_JARGON = new Set(('screen page view mobile desktop tablet iphone android web app home frame version final draft ' +
+  'light dark state modal').split(' '));
+const STOP_WORDS = new Set(('a an the and or but of for to in on at by with from your our my their his her its this that these those ' +
+  'is are was be been you we they it me us about into over under up down out off more most all any some no not just very new now ' +
+  'here there how what when where why who which get got see view shop buy read learn explore discover start started welcome back ' +
+  'sign log login join today best top free per sale only can will make made your yours let lets via than then also each every').split(' '));
+
+// Telling a person from a thing. Layer names: "Avatar" is a profile picture, "Portrait" a photo of a person.
+const AVATAR_WORDS = new Set('avatar avatars profile userpic pfp headshot headshots user author member face'.split(' '));
+const PERSON_WORDS = new Set('person portrait portraits founder speaker host guest testimonial'.split(' '));
+// Roles next to a name ("Head chef", "CEO, Acme") say a text is about a person, and what to search for.
+const ROLE_WORDS = new Set(('ceo cto cfo coo founder cofounder president director manager designer developer engineer architect analyst ' +
+  'consultant marketer recruiter writer author editor journalist photographer artist musician singer actor dancer chef cook baker ' +
+  'barista bartender waiter doctor nurse dentist surgeon therapist pharmacist vet teacher professor student instructor coach trainer ' +
+  'tutor lawyer accountant banker agent realtor owner host speaker volunteer intern stylist hairdresser florist farmer pilot driver ' +
+  'mechanic plumber electrician scientist researcher programmer influencer blogger creator athlete player captain mentor').split(' '));
+// Other signs that a text is about a person.
+const PERSON_SIGNALS = [
+  /^@[\p{L}\p{N}_.]{2,}$/u, // @handle
+  /^[^\s@]+@[^\s@]+\.[^\s@]+$/, // email address
+  /^\+?\d[\d\s().-]{6,}$/, // phone number
+  /^(just now|now|today|yesterday|online|offline|active now|away|typing…?|verified|edited)$/i,
+  /^\d+\s?(s|m|min|mins|h|hr|hrs|d|w|mo|y)( ago)?$/i, // 2h, 5 min ago
+  /^\d+\s(seconds?|minutes?|hours?|days?|weeks?|months?|years?) ago$/i,
+  /^\d{1,2}[:.]\d{2}\s?(am|pm)?$/i, // 2:45 PM, when a message was sent
+  /^((jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2}|\d{1,2} (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?)(,? \d{4})?$/i, // Mar 12, 2024
+  /^[\d.,]+k?\s(followers|following|posts|reviews|friends)$/i,
+];
+const NAME_WORD = /^\p{Lu}[\p{L}’'.-]*$/u;
+const NAME_PARTICLES = new Set('de da di del della der den van von la le du dos das bin bint ibn al el'.split(' '));
+// Common first names from many places, to tell "Jane Cooper" or "Ahmed Khan" from "Fresh Pasta". Names that are
+// also everyday words (Rose, Amber, Summer…) are left out.
+const FIRST_NAMES = new Set((
+  'james john robert michael william david richard joseph thomas charles christopher daniel matthew anthony mark donald steven ' +
+  'paul andrew joshua kenneth kevin brian george timothy ronald edward jason jeffrey ryan jacob gary nicholas eric jonathan ' +
+  'stephen larry justin scott brandon benjamin samuel gregory alexander patrick raymond dennis jerry tyler aaron jose adam ' +
+  'nathan henry douglas zachary peter kyle noah ethan jeremy walter christian keith roger austin sean gerald carl harold dylan ' +
+  'arthur lawrence jordan jesse bryan bruce gabriel logan alan juan albert elijah wayne randy vincent mason russell bradley ' +
+  'philip eugene liam oliver lucas leo owen luke isaac caleb evan finn jake tom tim ben sam dan jim joe bob ' +
+  'mary patricia jennifer linda elizabeth barbara susan jessica sarah karen lisa nancy betty sandra margaret ashley kimberly ' +
+  'emily donna michelle carol amanda melissa deborah stephanie dorothy rebecca sharon laura cynthia amy kathleen angela shirley ' +
+  'brenda emma anna pamela nicole samantha katherine christine helen debra rachel carolyn janet maria catherine heather diane ' +
+  'olivia julie joyce victoria ruth virginia lauren kelly christina joan evelyn judith andrea hannah megan cheryl jacqueline ' +
+  'martha madison teresa gloria sara janice ann kathryn abigail sophia frances jean alice judy isabella julia denise ' +
+  'danielle marilyn beverly charlotte natalie theresa diana brittany doris kayla alexis lori marie ava mia chloe zoe ella aria ' +
+  'layla nora riley stella lucy ellie claire jane kate emilia sienna amelia ' +
+  'wade esther cameron brooklyn leslie jenny guy kristin cody savannah annette courtney floyd marvin darlene devon bessie ' +
+  'dianne darrell eleanor arlene jerome kristen lana phoenix candice demi orlando drew natali koray zahir alec amelie ammar lyle ' +
+  'carlos luis miguel pedro jorge diego javier alejandro fernando ricardo sergio pablo manuel antonio francisco rafael andres ' +
+  'mateo santiago sebastian valentina camila lucia sofia isabel elena carmen ana paula marta gabriela daniela fernanda juliana ' +
+  'beatriz joao rodrigo bruno thiago marco luca matteo giovanni giuseppe alessandro lorenzo francesco giulia chiara francesca ' +
+  'martina alessia pierre louis hugo jules camille manon lea ines louise hans lukas felix jonas leon lena sophie klaus stefan ' +
+  'muhammad mohammed mohammad mohamed ahmed ahmad ali omar umar hassan hasan hussain hussein ibrahim yusuf youssef khalid tariq ' +
+  'faisal hamza bilal usman osman zain saif saifullah imran kamran asad asif adnan arif farhan irfan rizwan salman shahid waqas ' +
+  'zubair junaid haris fahad nabeel rehan sami samir karim mustafa mahmoud amir yasir yasin aisha ayesha fatima fatma khadija ' +
+  'mariam maryam zainab zara sana hira noor nadia rabia saima amina leila yasmin hana huda iman lina rania salma samira farah ' +
+  'mehwish sadia sobia uzma anum aliya alia emre mehmet elif zeynep ' +
+  'raj rahul amit ravi arjun vikram sanjay suresh ramesh anil sunil vijay ajay rohit rohan karan aditya akash nikhil pranav ' +
+  'siddharth vivek priya neha pooja anjali kavya divya shreya ananya aishwarya deepika meera riya sneha nisha sunita lakshmi ' +
+  'wei ming jun hao jie yan mei lin xin ying hui hiroshi takeshi kenji yuki haruto sakura yui aiko minji jiwoo seojun hyun ' +
+  'kwame kofi amara chidi ngozi chinedu emeka adebayo tunde ayodele zuri amani jabari imani nia thabo sipho ' +
+  'ivan dmitri sergei olga natasha anastasia tatiana mikhail nikolai alexei katarina lars erik sven ingrid astrid freya nils ' +
+  'oskar johan magnus maya noa tal yael ariel miriam leah eli'
+).split(' '));
+const PICTURE_KINDS = { avatar: 'Avatar', person: 'Person', thing: 'Image' };
+const AVATAR_STYLES = [['photo', 'Photo'], ['faces', 'Drawn'], ['initials', 'Initials']];
+// Drawn avatars: a soft background and a stronger colour for each palette.
+const AVATAR_COLORS = [
+  ['#FDE68A', '#D97706'], ['#BFDBFE', '#2563EB'], ['#BBF7D0', '#16A34A'], ['#FBCFE8', '#DB2777'], ['#DDD6FE', '#7C3AED'],
+  ['#FED7AA', '#EA580C'], ['#A5F3FC', '#0891B2'], ['#FECACA', '#DC2626'], ['#E5E7EB', '#4B5563'], ['#D9F99D', '#65A30D'],
+];
 
 const DEFAULT_SETTINGS = {
   spellLang: 'auto',
@@ -474,6 +646,9 @@ const DEFAULT_SETTINGS = {
   ltApiKey: '',
   translator: 'google',
   googleKey: '',
+  imageSource: 'openverse',
+  unsplashKey: '',
+  avatarStyle: '', // until one is picked: photos from Unsplash, drawn with Openverse (its faces are hit and miss)
 };
 
 // Languages LanguageTool can spell-check.
@@ -543,6 +718,11 @@ const ICONS = {
   close: '<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M2.5 2.5l5 5m0-5l-5 5"/></svg>',
   spellcheck: '<svg width="32" height="28" viewBox="0 0 32 28" fill="none"><text x="16" y="16" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="600" fill="currentColor">Abc</text><path d="M6 20.5c1.1-1.3 2.2-1.3 3.3 0s2.2 1.3 3.3 0 2.2-1.3 3.3 0 2.2 1.3 3.3 0 2.2-1.3 3.3 0 2.2 1.3 3.3 0" style="stroke: var(--icon-danger)" stroke-width="1.3" stroke-linecap="round"/></svg>',
   text: '<svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 8h12M14 8v13"/></svg>',
+  image: '<svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="5.5" y="6.5" width="17" height="15" rx="2"/><circle cx="11" cy="11.5" r="1.6"/><path d="M5.5 19l5-4.5 3.5 3 3-2.5 5.5 4.5"/></svg>',
+  imageSmall: '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1" stroke-linejoin="round"><rect x="1.5" y="2" width="9" height="8" rx="1"/><circle cx="4.3" cy="4.7" r=".8"/><path d="M1.5 8.6l2.6-2.3 1.8 1.5 1.6-1.3 3 2.4"/></svg>',
+  circleSmall: '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1"><circle cx="6" cy="6" r="4.5"/><circle cx="6" cy="5" r="1.5"/><path d="M3.2 9.4c.7-1.2 1.6-1.8 2.8-1.8s2.1.6 2.8 1.8"/></svg>',
+  addImage: '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"><rect x="1.5" y="1.5" width="9" height="9" rx="1.5" stroke-dasharray="1.8 1.4"/><path d="M6 4v4M4 6h4"/></svg>',
+  tick: '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.3l2.3 2.2 4.7-5"/></svg>',
   globe: '<svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="14" cy="14" r="8.5"/><path d="M5.5 14h17M14 5.5c2.4 2.4 3.6 5.2 3.6 8.5s-1.2 6.1-3.6 8.5c-2.4-2.4-3.6-5.2-3.6-8.5s1.2-6.1 3.6-8.5z"/></svg>',
 };
 
@@ -554,6 +734,7 @@ const state = {
   settings: { ...DEFAULT_SETTINGS },
   spell: { status: 'idle' },
   translate: { status: 'idle' },
+  images: { status: 'idle' },
 };
 const ignoredThisSession = new Set();
 
@@ -633,6 +814,7 @@ async function describeError(response, service) {
   }
   detail = detail.trim().slice(0, 200);
   if (response.status === 429) return `${service}'s free limit is used up for now. Wait a minute, then try again.`;
+  if (/rate limit/i.test(detail)) return `${service}'s limit is used up for now. Wait a while, then try again, or switch to another source in Settings.`;
   if (response.status === 401 || response.status === 403) {
     return `${service} refused the request${detail ? ` (${detail})` : ''}. Check the account details in Settings.`;
   }
@@ -1215,15 +1397,603 @@ function followTranslation(target) {
     : `Spell check will now use ${languageName(SPELL_LANGUAGES, next)}.`;
 }
 
+// ------------------------------------------------------------------------------------------- image placeholders
+
+async function findPlaceholders(rerun) {
+  const scope = rerun ? rerun.scope : state.selection.count ? 'selection' : 'page';
+  state.images = { status: 'working', message: 'Looking for places that need a picture…' };
+  renderImages();
+  try {
+    if (state.settings.imageSource === 'unsplash' && !state.settings.unsplashKey.trim()) {
+      throw new Error('Add your Unsplash access key in Settings, or switch to the free Openverse.');
+    }
+    const found = await call('findPlaceholders', {
+      scope,
+      rootIds: rerun ? rerun.rootIds : undefined,
+      skipHidden: state.settings.skipHidden,
+    });
+    const run = { scope, rootIds: scope === 'selection' ? found.rootIds : undefined };
+    const cards = found.placeholders.filter(isForPerson).map(newCard);
+    state.images = { status: cards.length ? 'done' : 'empty', run, cards, busy: false, notice: null };
+  } catch (error) {
+    state.images = { status: 'error', error: error.message, rerun };
+  }
+  renderImages();
+  if (state.images.status === 'done') await suggestImages(state.images.cards);
+}
+
+/**
+ * Rows of text without a picture only get one (an avatar) when they are about a person, and letters in a circle are
+ * only initials, not a quiz answer or a language badge, in an "Avatar" layer or next to a person's name.
+ */
+function isForPerson(p) {
+  if (p.missing && p.missing.why === 'person') return isAboutPerson(p.nearby);
+  if (p.initials) return layerWords(p.name).some((w) => AVATAR_WORDS.has(w)) || Boolean(personIn(p.nearby).name);
+  return true;
+}
+
+function newCard(placeholder) {
+  return {
+    ...placeholder,
+    ...subjectFor(placeholder),
+    target: placeholder.missing ? '' : placeholder.id, // the layer to fill: a missing picture has none until it's added
+    status: 'loading',
+    results: [],
+    pick: 0,
+    shuffle: 0,
+    placed: '',
+    error: '',
+    message: '',
+  };
+}
+
+/**
+ * Finds photos for each card in turn: Openverse allows about 20 searches a minute without an account, Unsplash 50 an
+ * hour for a new app. Cards that look for the same thing start on different photos, so a list isn't one face.
+ */
+async function suggestImages(cards) {
+  const images = state.images;
+  images.source = state.settings.imageSource;
+  const photoCards = cards.filter((card) => avatarStyleOf(card) === 'photo');
+  for (const card of cards) if (!photoCards.includes(card)) card.status = 'ready';
+  renderImages();
+  const seen = new Map();
+  for (const card of photoCards) {
+    if (state.images !== images) return; // a new search started
+    const key = `${card.orientation}\u0000${card.query.trim().toLowerCase()}`;
+    seen.set(key, (seen.get(key) || 0) + 1);
+    await searchCard(card, seen.get(key) - 1);
+  }
+}
+
+async function searchCard(card, nth = 0) {
+  const images = state.images;
+  card.status = 'loading';
+  card.error = '';
+  renderImages();
+  try {
+    card.results = await searchPhotos(card.query, card.orientation, (message) => {
+      card.message = message;
+      renderImages();
+    });
+    card.pick = nth % Math.max(1, Math.min(card.results.length, shownCount(card)));
+    card.status = card.results.length ? 'ready' : 'none';
+  } catch (error) {
+    card.status = 'error';
+    card.error = error.message;
+  }
+  card.message = '';
+  if (state.images === images) renderImages();
+}
+
+const shownCount = (card) => (card.orientation === 'wide' ? 6 : 8); // two full rows of previews
+
+/**
+ * What a picture should show, read from its context. A profile picture: an "Avatar" layer, a small circle or square
+ * next to a name, or a row of text about a person. A photo of a person: a bigger picture next to a name and a role
+ * ("Marco Rossi, Head chef"). Or a thing, named by a descriptive layer name ("Hero – mountain lake"), else by the most
+ * prominent text close to it (the title of the card it is in), the screen's title or the screen's name.
+ */
+function subjectFor(p) {
+  const orientation = orientationOf(p.width, p.height);
+  const square = orientation === 'square';
+  const small = Math.max(p.width, p.height) <= AVATAR_SIZE;
+  const layer = p.missing ? p.missing.name : p.name; // for a missing picture, the name of the picture it copies
+  const words = layerWords(layer);
+  const person = personIn(p.nearby);
+  const forName = person.name ? ` for “${person.name}”` : '';
+  const avatar = (reason) => ({ kind: 'avatar', orientation: 'square', query: 'headshot', person: person.name, reason });
+  const portrait = (reason) => ({ kind: 'person', orientation, query: person.role || 'portrait', person: person.name, reason });
+
+  if (p.missing && p.missing.why === 'person') return avatar(`A profile picture${forName}`);
+  if (square && words.some((w) => AVATAR_WORDS.has(w))) return avatar(`A profile picture${forName}`);
+  if (words.some((w) => PERSON_WORDS.has(w))) return portrait(`A photo of a person${forName}`);
+  const named = keywords(words.join(' '), LAYER_JARGON);
+  if (named.length) return { kind: 'thing', orientation, query: named.join(' '), person: '', reason: `From the layer name “${layer}”` };
+  // A small circle is a profile picture, unless the text next to it names a thing ("Pizza" under a category bubble).
+  const alone = !p.nearby.some((t) => t.distance <= PERSON_DISTANCE);
+  if (square && small && (person.name || (p.round && (person.signal || alone)))) {
+    return avatar(person.name ? `Looks like a profile picture for “${person.name}”` : 'Looks like a profile picture');
+  }
+  if (!small && orientation !== 'wide' && person.name && (person.role || person.signal)) {
+    return portrait(`Looks like a photo of “${person.name}”${person.role ? `, ${person.role}` : ''}`);
+  }
+  return { kind: 'thing', orientation, person: '', ...thingQuery(p) };
+}
+
+function thingQuery(p) {
+  // Of the three closest texts that say something (other than a name), the biggest: a heading beats small print.
+  const close = p.nearby.filter((t) => keywords(t.text).length && !looksLikeName(t.text)).slice(0, 3);
+  const heading = close.reduce((best, t) => (!best || t.size > best.size ? t : best), null);
+  if (heading) return { query: keywords(heading.text).join(' '), reason: `From the text “${shorten(heading.text)}” next to it` };
+  if (keywords(p.title).length) return { query: keywords(p.title).join(' '), reason: `From the screen title “${shorten(p.title)}”` };
+  const screen = keywords(p.screen, SCREEN_JARGON);
+  if (screen.length) return { query: screen.join(' '), reason: `From the screen name “${p.screen}”` };
+  return { query: 'nature', reason: 'There is no text around it, so these are general photos' };
+}
+
+function orientationOf(width, height) {
+  if (width / height > 1.3) return 'wide';
+  if (height / width > 1.3) return 'tall';
+  return 'square';
+}
+
+/** "heroImage", "hero-image" and "Hero/Image" all read as ["hero", "image"]. */
+function layerWords(name) {
+  return name.replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+}
+
+/** Up to three words that carry meaning, in their original order. */
+function keywords(text, skip = new Set()) {
+  const words = String(text).toLowerCase().split(/[^\p{L}\p{N}'’]+/u).map((w) => w.replace(/^['’]+|['’]+$/g, ''));
+  const kept = words.filter((w) => w.length > 2 && !/\d/.test(w) && !STOP_WORDS.has(w) && !skip.has(w));
+  return [...new Set(kept)].slice(0, 3);
+}
+
+function shorten(text, max = 48) {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
+}
+
+/**
+ * Who the texts close to a picture are about, if anyone: a name ("Jane Cooper", "@jane"), a role ("Head chef") and
+ * whether there is any sign of a person, such as a role, "2h ago" or an email address.
+ */
+function personIn(nearby) {
+  const close = nearby.filter((t) => t.distance <= PERSON_DISTANCE).slice(0, 4);
+  let role = '';
+  let signal = false;
+  for (const t of close) {
+    const found = roleIn(t.text);
+    if (found && !role) role = found;
+    if (found || hasPersonSignal(t.text)) signal = true;
+  }
+  const name = close.find((t) => looksLikeName(t.text, signal));
+  return { name: name ? name.text.trim() : '', role, signal };
+}
+
+/** Whether a row's text is about a person: a name, and a role or another sign of a person ("2h ago"). */
+function isAboutPerson(nearby) {
+  const person = personIn(nearby);
+  return Boolean(person.name && person.signal);
+}
+
+/**
+ * "Jane Cooper", "Ahmed Khan", "María José de la Cruz" or "@jane": a name, going by its first name. A first name on its
+ * own ("Maria") only counts when there is another sign of a person next to it.
+ */
+function looksLikeName(text, alone = false) {
+  const value = text.trim();
+  if (/^@[\p{L}\p{N}_.]{2,30}$/u.test(value)) return true;
+  const words = value.split(/\s+/);
+  if (words.length > 5 || value.length > 40 || (words.length < 2 && !alone)) return false;
+  if (!words.every((w) => NAME_WORD.test(w) || NAME_PARTICLES.has(w))) return false;
+  const first = words[0].normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().split(/[-’'.]/)[0];
+  return FIRST_NAMES.has(first);
+}
+
+function roleIn(text) {
+  return text.toLowerCase().split(/[^\p{L}]+/u).find((w) => ROLE_WORDS.has(w)) || '';
+}
+
+function hasPersonSignal(text) {
+  return text.split(/\s*[·•|,]\s*/).some((part) => PERSON_SIGNALS.some((signal) => signal.test(part.trim())));
+}
+
+// ------------------------------------------------------------------------------------------- image sources
+
+const photoSearches = new Map();
+
+/** Photos that match the words, in the placeholder's shape, from the chosen source. Each search runs once. */
+function searchPhotos(query, orientation, onStatus) {
+  const source = state.settings.imageSource === 'unsplash' ? unsplash : openverse;
+  const key = [source.name, orientation, query.trim().toLowerCase()].join('\u0000');
+  if (!photoSearches.has(key)) {
+    const search = loosenedSearch(source, query, orientation, onStatus);
+    photoSearches.set(key, search);
+    search.catch(() => photoSearches.delete(key)); // try again next time
+  }
+  return photoSearches.get(key);
+}
+
+async function loosenedSearch(source, query, orientation, onStatus) {
+  const words = query.trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  // If the exact words in the exact shape find too little, loosen the search once: any shape, one word fewer.
+  const attempts = [{ words, orientation }, { words: words.slice(0, Math.max(1, words.length - 1)), orientation: null }];
+  let results = [];
+  for (const attempt of attempts) {
+    const found = await withWorkingPreviews(await source.search(attempt.words.join(' '), attempt.orientation, onStatus));
+    const seen = new Set(results.map((r) => r.id));
+    results = [...results, ...found.filter((r) => !seen.has(r.id))].slice(0, 12);
+    if (results.length >= 4) break;
+  }
+  return results;
+}
+
+/** Leaves out photos whose preview doesn't load: their source is gone, so they couldn't be placed either. */
+async function withWorkingPreviews(results) {
+  const works = await Promise.all(results.map((result) => {
+    const preview = new Image();
+    preview.src = result.thumb;
+    const slow = new Promise((resolve) => setTimeout(resolve, 8000, true)); // slow isn't broken
+    return Promise.race([preview.decode().then(() => true, () => false), slow]);
+  }));
+  return results.filter((_, i) => works[i]);
+}
+
+const openverse = {
+  name: 'Openverse',
+  async search(query, orientation, onStatus) {
+    const params = new URLSearchParams({ q: query, page_size: '12', license_type: 'commercial', mature: 'false' });
+    if (orientation) params.set('aspect_ratio', orientation);
+    const data = await (await request(`${OPENVERSE_URL}?${params}`, {}, 'Openverse', onStatus)).json();
+    return (data.results || []).filter((r) => r.thumbnail).map((r) => ({
+      id: `openverse:${r.id}`,
+      source: 'openverse',
+      service: 'Openverse',
+      title: r.title || 'Untitled',
+      creator: r.creator || '',
+      license: licenseName(r.license, r.license_version),
+      page: r.foreign_landing_url || '',
+      thumb: r.thumbnail,
+      // Openverse serves every photo itself (the full size, or else the preview), so one domain is enough.
+      downloads: () => [`${r.thumbnail}?full_size=true`, r.thumbnail],
+    }));
+  },
+};
+
+function licenseName(license, version) {
+  if (license === 'cc0') return 'CC0';
+  if (license === 'pdm') return 'Public domain';
+  return `CC ${String(license).toUpperCase()}${version ? ` ${version}` : ''}`;
+}
+
+const unsplash = {
+  name: 'Unsplash',
+  async search(query, orientation, onStatus) {
+    const key = state.settings.unsplashKey.trim();
+    if (!key) throw new Error('Add your Unsplash access key in Settings, or switch to the free Openverse.');
+    const params = new URLSearchParams({ query, per_page: '12', content_filter: 'high', client_id: key });
+    if (orientation) params.set('orientation', { wide: 'landscape', tall: 'portrait', square: 'squarish' }[orientation]);
+    const data = await (await request(`${UNSPLASH_URL}/search/photos?${params}`, {}, 'Unsplash', onStatus)).json();
+    return (data.results || []).filter(isFreeUnsplashPhoto).map((photo) => ({
+      id: `unsplash:${photo.id}`,
+      source: 'unsplash',
+      service: 'Unsplash',
+      title: photo.alt_description || photo.description || 'Photo on Unsplash',
+      creator: (photo.user && photo.user.name) || 'an Unsplash photographer',
+      creatorUrl: `${(photo.user && photo.user.links && photo.user.links.html) || 'https://unsplash.com'}?${UNSPLASH_UTM}`,
+      page: photo.links && photo.links.html ? `${photo.links.html}?${UNSPLASH_UTM}` : '',
+      thumb: photo.urls.small,
+      // Cropped by Unsplash to the placeholder's shape, around faces if there are any.
+      downloads: (size) => [withParams(photo.urls.raw, { w: size.width, h: size.height, fit: 'crop', crop: 'faces,center', q: 85, fm: 'jpg' })],
+      downloadLocation: (photo.links && photo.links.download_location) || `${UNSPLASH_URL}/photos/${photo.id}/download`,
+    }));
+  },
+};
+
+/** Unsplash+ photos need a paid licence, so only the free Unsplash photos are used. */
+function isFreeUnsplashPhoto(photo) {
+  if (!photo || !photo.urls || !photo.urls.raw || !photo.urls.small || photo.premium || photo.plus) return false;
+  try {
+    return new URL(photo.urls.raw).hostname !== 'plus.unsplash.com';
+  } catch {
+    return false;
+  }
+}
+
+/** Unsplash asks apps to report each photo they use, so the download counts for its photographer. */
+function reportUnsplashDownload(option) {
+  const url = new URL(option.downloadLocation);
+  url.searchParams.set('client_id', state.settings.unsplashKey.trim());
+  fetch(url.href).catch(() => {});
+}
+
+function withParams(address, params) {
+  const url = new URL(address); // keeps Unsplash's ixid parameter, which it asks apps to keep
+  for (const [name, value] of Object.entries(params)) url.searchParams.set(name, String(value));
+  return url.href;
+}
+
+// ------------------------------------------------------------------------------------------- drawn avatars
+
+// Drawn avatars are made here instead of fetched, so they are free to use anywhere and names never leave Figma.
+// An avatar is a list of shapes on an 80 × 80 square, drawn as SVG for the previews and on a canvas to place it.
+
+/** Eight avatars for a card, the same ones every time for the same name, and others after "Shuffle". */
+function drawnAvatars(card, style) {
+  const base = hashText(card.person || card.id) + card.shuffle * 8;
+  return Array.from({ length: 8 }, (_, i) => {
+    const seed = (base + i) >>> 0;
+    return style === 'initials'
+      ? { id: `initials:${seed}`, source: 'drawn', title: `${initialsOf(card.person)} initials`, art: initialsArt(card.person, seed) }
+      : { id: `faces:${seed}`, source: 'drawn', title: 'Drawn avatar', art: faceArt(seed) };
+  });
+}
+
+/** A friendly face: a rounded shape in one colour on a soft background, with eyes and a mouth. */
+function faceArt(seed) {
+  const random = seededRandom(seed);
+  const between = (min, max) => min + random() * (max - min);
+  const colors = AVATAR_COLORS.length;
+  const backdrop = Math.floor(random() * colors);
+  const face = AVATAR_COLORS[(backdrop + 1 + Math.floor(random() * (colors - 1))) % colors][1];
+  const ink = luminance(face) > 0.6 ? '#1F2937' : '#FFFFFF';
+  const size = between(48, 56);
+  const cx = 40 + between(-4, 4);
+  const cy = 46 + between(-1, 4);
+  const turn = [(random() < 0.5 ? -1 : 1) * between(2, 12), cx, cy];
+  const spread = between(6, 8);
+  const eyes = cy - between(3, 6);
+  const mouth = cy + between(8, 11);
+  const width = between(5, 8);
+  const shapes = [
+    { type: 'rect', x: 0, y: 0, width: 80, height: 80, fill: AVATAR_COLORS[backdrop][0] },
+    { type: 'rect', x: cx - size / 2, y: cy - size / 2, width: size, height: size, radius: between(16, 26), fill: face, turn },
+  ];
+  const blink = random() < 0.15;
+  for (const side of [-1, 1]) {
+    const x = cx + side * spread;
+    shapes.push(blink
+      ? { type: 'path', d: `M${x - 2.6} ${eyes}Q${x} ${eyes + 2.4} ${x + 2.6} ${eyes}`, stroke: ink, width: 1.8, turn }
+      : { type: 'circle', cx: x, cy: eyes, r: between(2.4, 3.1), fill: ink, turn });
+  }
+  const smile = Math.floor(random() * 3);
+  if (smile === 0) shapes.push({ type: 'path', d: `M${cx - width} ${mouth}Q${cx} ${mouth + 5} ${cx + width} ${mouth}`, stroke: ink, width: 2, turn });
+  else if (smile === 1) shapes.push({ type: 'path', d: `M${cx - width} ${mouth - 1}Q${cx} ${mouth + 8} ${cx + width} ${mouth - 1}Z`, fill: ink, turn });
+  else shapes.push({ type: 'path', d: `M${cx - width * 0.6} ${mouth + 1}L${cx + width * 0.6} ${mouth + 1}`, stroke: ink, width: 2, turn });
+  if (random() < 0.4) {
+    for (const side of [-1, 1]) shapes.push({ type: 'circle', cx: cx + side * (spread + 6), cy: mouth - 3, r: 3, fill: '#FFFFFF', opacity: 0.3, turn });
+  }
+  return shapes;
+}
+
+function initialsArt(name, seed) {
+  return [
+    { type: 'rect', x: 0, y: 0, width: 80, height: 80, fill: AVATAR_COLORS[seed % AVATAR_COLORS.length][1] },
+    { type: 'text', x: 40, y: 41, text: initialsOf(name), size: 30, fill: '#FFFFFF' },
+  ];
+}
+
+/** "Jane Cooper" → "JC", "María José de la Cruz" → "MC", "@jane" → "J". */
+function initialsOf(name) {
+  const words = String(name).replace(/^@/, '').split(/[\s_.-]+/).filter((w) => /\p{L}/u.test(w) && !NAME_PARTICLES.has(w));
+  const ends = words.length > 1 ? [words[0], words[words.length - 1]] : words;
+  return ends.map((w) => w.match(/\p{L}/u)[0].toUpperCase()).join('') || '?';
+}
+
+function hashText(text) {
+  let hash = 2166136261;
+  for (const c of String(text)) hash = Math.imul(hash ^ c.codePointAt(0), 16777619);
+  return hash >>> 0;
+}
+
+/** A repeatable random number generator: the same seed always draws the same avatar. */
+function seededRandom(seed) {
+  let t = seed >>> 0;
+  return () => {
+    t = (t + 0x6d2b79f5) >>> 0;
+    let r = Math.imul(t ^ (t >>> 15), 1 | t);
+    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function luminance(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  return 0.299 * r + 0.587 * g + 0.114 * b;
+}
+
+function artSVG(shapes) {
+  const round = (n) => Math.round(n * 100) / 100;
+  const shape = (s) => {
+    const turn = s.turn ? ` transform="rotate(${s.turn.map(round).join(' ')})"` : '';
+    const paint = `fill="${s.fill || 'none'}"${s.stroke ? ` stroke="${s.stroke}" stroke-width="${s.width}" stroke-linecap="round"` : ''}${s.opacity ? ` opacity="${s.opacity}"` : ''}${turn}`;
+    if (s.type === 'rect') return `<rect x="${round(s.x)}" y="${round(s.y)}" width="${round(s.width)}" height="${round(s.height)}" rx="${round(s.radius || 0)}" ${paint}/>`;
+    if (s.type === 'circle') return `<circle cx="${round(s.cx)}" cy="${round(s.cy)}" r="${round(s.r)}" ${paint}/>`;
+    if (s.type === 'path') return `<path d="${s.d.replace(/\d+\.\d+/g, (n) => round(Number(n)))}" ${paint}/>`;
+    return `<text x="${s.x}" y="${s.y}" text-anchor="middle" dominant-baseline="central" font-family="Inter, system-ui, sans-serif" font-size="${s.size}" font-weight="600" ${paint}>${escapeHTML(s.text)}</text>`;
+  };
+  return `<svg viewBox="0 0 80 80" aria-hidden="true">${shapes.map(shape).join('')}</svg>`;
+}
+
+function drawArt(context, shapes, scale) {
+  for (const s of shapes) {
+    context.save();
+    context.scale(scale, scale);
+    if (s.turn) {
+      const [angle, x, y] = s.turn;
+      context.translate(x, y);
+      context.rotate((angle * Math.PI) / 180);
+      context.translate(-x, -y);
+    }
+    context.globalAlpha = s.opacity || 1;
+    if (s.type === 'text') {
+      context.fillStyle = s.fill;
+      context.font = `600 ${s.size}px Inter, system-ui, sans-serif`;
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.fillText(s.text, s.x, s.y);
+    } else {
+      const path = new Path2D(s.type === 'path' ? s.d : undefined);
+      if (s.type === 'rect') path.roundRect(s.x, s.y, s.width, s.height, s.radius || 0);
+      if (s.type === 'circle') path.arc(s.cx, s.cy, s.r, 0, Math.PI * 2);
+      if (s.fill) {
+        context.fillStyle = s.fill;
+        context.fill(path);
+      }
+      if (s.stroke) {
+        context.strokeStyle = s.stroke;
+        context.lineWidth = s.width;
+        context.lineCap = 'round';
+        context.stroke(path);
+      }
+    }
+    context.restore();
+  }
+}
+
+// ------------------------------------------------------------------------------------------- placing pictures
+
+function avatarStyleOf(card) {
+  if (card.kind !== 'avatar') return 'photo';
+  const style = state.settings.avatarStyle || (state.settings.imageSource === 'unsplash' ? 'photo' : 'faces');
+  return style === 'initials' && !card.person ? 'faces' : style;
+}
+
+function optionsFor(card) {
+  const style = avatarStyleOf(card);
+  return style === 'photo' ? card.results : drawnAvatars(card, style);
+}
+
+const pickedOption = (card) => optionsFor(card)[card.pick];
+
+async function placeCards(cards) {
+  const ready = cards.filter(pickedOption);
+  if (!ready.length) return;
+  const images = state.images;
+  images.busy = true;
+  images.notice = null;
+  for (const card of ready) card.error = '';
+  renderImages();
+  const toPlace = [];
+  for (const card of ready) {
+    const option = pickedOption(card);
+    try {
+      const bytes = option.art ? await drawnBytes(option.art, card.width, card.height) : await photoBytes(option, card.width, card.height);
+      const image = card.target ? { nodeId: card.target, bytes, hide: card.hide } : { nodeId: card.id, bytes, add: card.missing };
+      toPlace.push({ card, option, image });
+    } catch (error) {
+      card.error = error.message;
+    }
+  }
+  try {
+    if (toPlace.length) {
+      const results = await call('placeImages', { images: toPlace.map((p) => p.image) });
+      results.forEach((result, i) => {
+        const { card, option } = toPlace[i];
+        if (!result.ok) {
+          card.error = result.reason || "Couldn't place this image";
+          return;
+        }
+        card.placed = option.id;
+        card.target = result.nodeId; // placing again replaces this picture
+        card.hide = [];
+        if (option.source === 'unsplash') reportUnsplashDownload(option);
+      });
+    }
+  } catch (error) {
+    images.notice = { type: 'error', text: error.message };
+  }
+  images.busy = false;
+  if (state.images === images) renderImages();
+}
+
+/**
+ * Downloads a photo at the size the placeholder needs (twice its size, for sharp retina screens, within Figma's
+ * 4096 px limit) and returns its bytes.
+ */
+async function photoBytes(option, width, height) {
+  const scale = Math.min(2, MAX_IMAGE_SIZE / Math.max(width, height));
+  const size = { width: Math.round(width * scale), height: Math.round(height * scale) };
+  const bitmap = await downloadBitmap(option.downloads(size), option.service);
+  const fit = Math.min(1, MAX_IMAGE_SIZE / Math.max(bitmap.width, bitmap.height),
+    Math.max(size.width / bitmap.width, size.height / bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bitmap.width * fit));
+  canvas.height = Math.max(1, Math.round(bitmap.height * fit));
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return canvasBytes(canvas, 'image/jpeg');
+}
+
+/** The picture at the first of these addresses that works. The last one is the fallback, with a clear error. */
+async function downloadBitmap(urls, service) {
+  for (const url of urls.slice(0, -1)) {
+    try {
+      const response = await fetch(url);
+      if (response.ok) return await createImageBitmap(await response.blob());
+    } catch {
+      // Try the next address.
+    }
+  }
+  const response = await request(urls[urls.length - 1], {}, service, () => {});
+  try {
+    return await createImageBitmap(await response.blob());
+  } catch {
+    throw new Error("This photo couldn't be opened. Pick another one.");
+  }
+}
+
+async function drawnBytes(shapes, width, height) {
+  const side = Math.min(1024, Math.max(64, Math.round(2 * Math.max(width, height))));
+  const canvas = document.createElement('canvas');
+  canvas.width = side;
+  canvas.height = side;
+  drawArt(canvas.getContext('2d'), shapes, side / 80);
+  return canvasBytes(canvas, 'image/png');
+}
+
+async function canvasBytes(canvas, type) {
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, type, 0.9));
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
+function setAvatarStyle(style) {
+  state.settings.avatarStyle = style;
+  saveSettings();
+  const avatars = state.images.cards.filter((card) => card.kind === 'avatar');
+  for (const card of avatars) card.pick = 0;
+  if (style === 'photo') suggestImages(avatars); // searches already made are reused
+  else renderImages();
+}
+
+function skipCard(card) {
+  state.images.cards = state.images.cards.filter((c) => c !== card);
+  if (!state.images.cards.length) state.images.status = 'empty';
+  renderImages();
+}
+
+async function focusPlaceholder(card) {
+  try {
+    await call('focus', { nodeId: card.target || card.id });
+  } catch (error) {
+    state.images.notice = { type: 'error', text: error.message };
+    renderImages();
+  }
+}
+
 // ------------------------------------------------------------------------------------------- rendering
 
 function render() {
-  for (const tab of ['spell', 'translate', 'settings']) $(`#view-${tab}`).hidden = state.tab !== tab;
+  for (const tab of ['spell', 'translate', 'images', 'settings']) $(`#view-${tab}`).hidden = state.tab !== tab;
   document.querySelectorAll('[data-tab]').forEach((el) => el.setAttribute('aria-selected', String(el.dataset.tab === state.tab)));
   $('#selection').hidden = state.tab === 'settings';
   renderSelection();
   renderSpell();
   renderTranslate();
+  renderImages();
   renderDictionary();
 }
 
@@ -1254,13 +2024,16 @@ function renderSelection() {
 
 function updateButtons() {
   const wholePage = !state.selection.count;
-  const busy = state.spell.status === 'working' || state.spell.busy || state.translate.status === 'working';
+  const busy = state.spell.status === 'working' || state.spell.busy || state.translate.status === 'working' || state.images.busy;
   const target = languageName(TRANSLATE_LANGUAGES, state.settings.translateTo);
   $('#check').disabled = busy;
   $('#check').classList.toggle('btn-primary', !(state.spell.status === 'done' && state.spell.groups.length));
   $('#check').textContent = wholePage ? 'Check the whole page' : 'Check spelling';
   $('#translate').disabled = busy;
   $('#translate').textContent = wholePage ? `Translate the whole page to ${target}` : `Translate to ${target}`;
+  $('#find-placeholders').disabled = busy || state.images.status === 'working';
+  $('#find-placeholders').classList.toggle('btn-primary', state.images.status !== 'done');
+  $('#find-placeholders').textContent = wholePage ? 'Find placeholders on the whole page' : 'Find placeholders and missing pictures';
 }
 
 function renderSpell() {
@@ -1400,6 +2173,10 @@ function contextAround(text, offset, length) {
 function renderFooter() {
   const footer = $('#footer');
   const spell = state.spell;
+  if (state.tab === 'images') {
+    renderImagesFooter(footer);
+    return;
+  }
   footer.hidden = !(state.tab === 'spell' && spell.status === 'done' && spell.groups.length);
   if (footer.hidden) return;
   const fixable = spell.groups.filter(canFix);
@@ -1422,6 +2199,143 @@ function renderTranslate() {
   } else el.innerHTML = translatedHTML(t);
   $('#translate-note').innerHTML = scriptNoteHTML(state.settings.translateTo);
   updateButtons();
+}
+
+function renderImages() {
+  const images = state.images;
+  const el = $('#image-results');
+  if (images.status === 'idle') {
+    el.innerHTML = stateHTML({
+      icon: ICONS.image,
+      tone: 'neutral',
+      title: 'Fill your empty image placeholders',
+      text: 'Select the screens to look in, then press the button above. Each placeholder gets pictures that fit the text around it, and avatars go where a person is missing one.',
+    });
+  } else if (images.status === 'working') {
+    el.innerHTML = workingHTML(images.message);
+  } else if (images.status === 'error') {
+    el.innerHTML = errorHTML(images.error, 'retry-images');
+  } else if (images.status === 'empty') {
+    el.innerHTML = stateHTML({
+      icon: ICONS.check,
+      tone: 'success',
+      title: 'No empty placeholders',
+      text: 'Every image box here has a picture, and nothing seems to be missing one. Empty layers named like “Image” or “Avatar”, plain grey boxes and circles with initials count as placeholders.',
+      action: { name: 'refind', label: 'Look again' },
+    });
+  } else {
+    el.innerHTML = placeholdersHTML(images);
+  }
+  if (state.tab === 'images') renderFooter();
+  updateButtons();
+}
+
+function placeholdersHTML(images) {
+  const cards = images.cards;
+  const missing = cards.filter((card) => card.missing).length;
+  const empty = cards.length - missing;
+  const placed = cards.filter((card) => card.placed).length;
+  const screens = new Set(cards.map((card) => card.screen)).size;
+  const title = [empty ? count(empty, 'empty placeholder') : '', missing ? count(missing, 'missing picture') : ''].filter(Boolean).join(' · ');
+  const summary = placed === cards.length
+    ? `All filled. Press ${UNDO_KEYS} in Figma to undo.`
+    : `In ${count(screens, 'screen')}${placed ? ` · ${placed} filled` : ''}. Pick a picture for each, or search for something else.`;
+  return `
+    <div class="summary is-neutral">
+      <span class="summary-icon">${ICONS.imageSmall}</span>
+      <div>
+        <div class="summary-title">${escapeHTML(title)}</div>
+        <div class="summary-text">${escapeHTML(summary)}</div>
+      </div>
+    </div>
+    ${images.notice ? noticeHTML(images.notice) : ''}
+    <div class="issues">${cards.map(placeholderHTML).join('')}</div>`;
+}
+
+function placeholderHTML(card, index) {
+  const busy = state.images.busy ? ' disabled' : '';
+  const style = avatarStyleOf(card);
+  const status = style === 'photo' ? card.status : 'ready';
+  const picked = pickedOption(card);
+  let body;
+  if (status === 'loading') {
+    body = `<div class="ph-status"><div class="spinner"></div>${escapeHTML(card.message || 'Finding photos…')}</div>`;
+  } else if (status === 'error') {
+    body = `<div class="ph-status ph-error">${escapeHTML(card.error)}</div>`;
+  } else if (status === 'none') {
+    body = '<div class="ph-status">No photos found. Try other words above.</div>';
+  } else {
+    const shown = optionsFor(card).slice(0, shownCount(card));
+    body = `<div class="thumbs is-${card.orientation}${card.kind === 'avatar' ? ' is-round' : ''}">${shown.map((option, i) => `
+      <button class="thumb" data-action="ph-pick" data-pick="${i}" aria-pressed="${i === card.pick}" title="${escapeHTML(option.title)}"${busy}>
+        ${option.art ? artSVG(option.art) : `<img src="${escapeHTML(option.thumb)}" alt="${escapeHTML(option.title)}" loading="lazy">`}
+      </button>`).join('')}</div>`;
+  }
+  const search = style === 'photo'
+    ? `<form class="row ph-search" data-form="ph-search">
+        <input class="input grow ph-query" value="${escapeHTML(card.query)}" placeholder="What should the photo show?" spellcheck="false" autocomplete="off" aria-label="Search words for ${escapeHTML(card.name)}">
+        <button class="btn btn-small" type="submit"${busy}>Search</button>
+      </form>`
+    : `<div class="ph-drawn"><span>${style === 'initials' ? `The initials of “${escapeHTML(card.person)}”` : 'Drawn in the plugin'}, free to use anywhere.</span><button class="link-btn" data-action="ph-shuffle"${busy}>Shuffle</button></div>`;
+  const isPlaced = picked && card.placed === picked.id;
+  const label = state.images.busy ? 'Placing…' : card.placed ? 'Replace' : `${card.target ? 'Place' : 'Add'} ${card.kind === 'avatar' ? 'avatar' : 'image'}`;
+  const action = isPlaced
+    ? `<span class="ph-placed">${ICONS.tick}Placed</span>`
+    : picked ? `<button class="btn btn-small" data-action="ph-place"${busy}>${label}</button>` : '';
+  const icon = card.missing ? ICONS.addImage : card.kind === 'avatar' ? ICONS.circleSmall : ICONS.imageSmall;
+  return `
+    <article class="placeholder${card.placed ? ' is-placed' : ''}" data-index="${index}">
+      <div class="ph-head">
+        <button class="ph-name" data-action="ph-focus" title="Show in Figma">${icon}<span>${escapeHTML(card.name)}</span></button>
+        <span class="ph-size"><span class="ph-kind">${PICTURE_KINDS[card.kind]}</span>${card.width} × ${card.height}</span>
+      </div>
+      <div class="ph-reason">${escapeHTML(card.missing ? missingReason(card) : card.reason)} · ${escapeHTML(card.screen)}</div>
+      ${card.kind === 'avatar' ? avatarStylesHTML(card, style, busy) : ''}
+      ${search}
+      ${body}
+      <div class="ph-foot">${picked ? creditHTML(picked) : '<span></span>'}<span class="ph-actions"><button class="link-btn" data-action="ph-skip"${busy}>Skip</button>${action}</span></div>
+      ${card.error && status !== 'error' ? `<div class="ph-error">${escapeHTML(card.error)}</div>` : ''}
+    </article>`;
+}
+
+function missingReason(card) {
+  if (card.missing.why === 'person') return `No picture next to “${card.person}”`;
+  return `The other “${card.name.replace(/[\s_-]*\d+$/, '')}” layers have a picture`;
+}
+
+function avatarStylesHTML(card, current, busy) {
+  const styles = AVATAR_STYLES.filter(([style]) => style !== 'initials' || card.person);
+  return `<div class="segmented" role="group" aria-label="Avatar style">${styles.map(([style, label]) =>
+    `<button class="segment" data-action="avatar-style" data-style="${style}" aria-pressed="${style === current}"${busy}>${label}</button>`).join('')}</div>`;
+}
+
+function creditHTML(option) {
+  const link = (url, text) => (url ? `<a href="${escapeHTML(url)}" target="_blank" rel="noopener">${escapeHTML(text)}</a>` : escapeHTML(text));
+  let html;
+  if (option.source === 'drawn') html = 'Drawn in the plugin · free to use';
+  else if (option.source === 'unsplash') html = `Photo by ${link(option.creatorUrl, shorten(option.creator, 24))} on ${link(`https://unsplash.com/?${UNSPLASH_UTM}`, 'Unsplash')}`;
+  else html = `${link(option.page, shorten(option.title, 28))}${option.creator ? ` by ${escapeHTML(shorten(option.creator, 20))}` : ''} · ${escapeHTML(option.license)}`;
+  return `<span class="ph-credit" title="${escapeHTML(creditText(option))}">${html}</span>`;
+}
+
+function creditText(option) {
+  if (option.source === 'drawn') return 'Drawn in the plugin, free to use anywhere';
+  if (option.source === 'unsplash') return `Photo by ${option.creator} on Unsplash, free to use under the Unsplash License`;
+  return `“${option.title}”${option.creator ? ` by ${option.creator}` : ''}, ${option.license}`;
+}
+
+function renderImagesFooter(footer) {
+  const images = state.images;
+  const waiting = images.status === 'done' ? images.cards.filter((card) => !card.placed && pickedOption(card)) : [];
+  footer.hidden = !(images.status === 'done' && images.cards.some((card) => !card.placed));
+  if (footer.hidden) return;
+  const label = images.busy ? 'Placing images…' : waiting.length === 1 ? 'Place 1 image' : waiting.length ? `Place all ${waiting.length} images` : 'Finding photos…';
+  const hint = (images.source || state.settings.imageSource) === 'unsplash'
+    ? 'Photos from Unsplash, free to use under the Unsplash License. Paid Unsplash+ photos are never used.'
+    : "Photos from Openverse that are free for commercial use. Check each photo's licence before you publish.";
+  footer.innerHTML = `
+    <button class="btn btn-primary btn-block" data-action="ph-place-all"${waiting.length && !images.busy ? '' : ' disabled'}>${label}</button>
+    <div class="footer-hint">${hint}</div>`;
 }
 
 function translatedHTML(t) {
@@ -1520,6 +2434,7 @@ function fillSettingsForm() {
     else el.value = value == null ? '' : value;
   });
   $('#google-key-field').hidden = state.settings.translator !== 'google-cloud';
+  $('#unsplash-key-field').hidden = state.settings.imageSource !== 'unsplash';
 }
 
 function updateSetting(el) {
@@ -1528,10 +2443,16 @@ function updateSetting(el) {
   state.settings[name] = el.type === 'checkbox' ? el.checked : el.value;
   saveSettings();
   if (name === 'translator') $('#google-key-field').hidden = el.value !== 'google-cloud';
+  if (name === 'imageSource') $('#unsplash-key-field').hidden = el.value !== 'unsplash';
   if (name === 'translateTo') renderTranslate();
 }
 
 // ------------------------------------------------------------------------------------------- events
+
+function cardFor(el) {
+  const card = el.closest('.placeholder');
+  return card ? state.images.cards[Number(card.dataset.index)] : null;
+}
 
 function groupFor(el) {
   const card = el.closest('.issue');
@@ -1546,6 +2467,10 @@ document.addEventListener('click', (event) => {
     case 'tab':
       state.tab = el.dataset.tab;
       render();
+      // The image source was changed in Settings: suggest pictures from the new one.
+      if (state.tab === 'images' && state.images.status === 'done' && state.images.source !== state.settings.imageSource) {
+        suggestImages(state.images.cards);
+      }
       break;
     case 'check':
       checkSpelling();
@@ -1584,12 +2509,47 @@ document.addEventListener('click', (event) => {
     case 'translate':
       translateScreens();
       break;
+    case 'find-placeholders':
+      findPlaceholders();
+      break;
+    case 'refind':
+      findPlaceholders(state.images.run);
+      break;
+    case 'retry-images':
+      findPlaceholders(state.images.rerun);
+      break;
+    case 'ph-focus':
+      focusPlaceholder(cardFor(el));
+      break;
+    case 'ph-pick':
+      cardFor(el).pick = Number(el.dataset.pick);
+      renderImages();
+      break;
+    case 'ph-place':
+      placeCards([cardFor(el)]);
+      break;
+    case 'ph-place-all':
+      placeCards(state.images.cards.filter((card) => !card.placed));
+      break;
+    case 'ph-skip':
+      skipCard(cardFor(el));
+      break;
+    case 'ph-shuffle':
+      cardFor(el).shuffle++;
+      cardFor(el).pick = 0;
+      renderImages();
+      break;
+    case 'avatar-style':
+      setAvatarStyle(el.dataset.style);
+      break;
   }
 });
 
 document.addEventListener('input', (event) => {
   const el = event.target;
-  if (el.matches('.issue-input')) {
+  if (el.matches('.ph-query')) {
+    cardFor(el).query = el.value; // kept in place, so the field keeps focus while typing
+  } else if (el.matches('.issue-input')) {
     // Update in place rather than re-rendering, so the field keeps focus while typing.
     const group = groupFor(el);
     const card = el.closest('.issue');
@@ -1614,7 +2574,10 @@ document.addEventListener('keydown', (event) => {
 
 document.addEventListener('submit', (event) => {
   event.preventDefault();
-  if (event.target.dataset.form === 'add-word') {
+  if (event.target.dataset.form === 'ph-search') {
+    const card = cardFor(event.target);
+    if (card.query.trim() && !state.images.busy) searchCard(card);
+  } else if (event.target.dataset.form === 'add-word') {
     learnWord($('#new-word').value);
     $('#new-word').value = '';
   }

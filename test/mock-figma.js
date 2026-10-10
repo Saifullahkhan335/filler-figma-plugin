@@ -10,7 +10,7 @@
   const loadedFonts = new Set();
   const listeners = {};
   const storage = {};
-  const log = { notify: [], commitUndo: 0, resize: [], focused: [], showUI: null };
+  const log = { notify: [], commitUndo: 0, resize: [], focused: [], showUI: null, images: [] };
   const fontKey = (font) => `${font.family}/${font.style}`;
   const copy = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
 
@@ -25,7 +25,21 @@
       this.y = props.y || 0;
       this.width = props.width || 100;
       this.height = props.height || 40;
+      this.fills = copy(props.fills) || [];
+      this.cornerRadius = props.cornerRadius || 0;
       nodes.set(this.id, this);
+    }
+
+    resize(width, height) {
+      this.width = width;
+      this.height = height;
+    }
+
+    clone() {
+      const clone = new Node(this.type, this);
+      clone.name = this.name;
+      figma.currentPage.appendChild(clone);
+      return clone;
     }
 
     get absoluteTransform() {
@@ -54,6 +68,7 @@
       super(type, props);
       this.children = [];
       if (props && props.layoutMode) this.layoutMode = props.layoutMode;
+      for (const side of ['paddingTop', 'paddingBottom']) if (props && props[side] !== undefined) this[side] = props[side];
     }
 
     appendChild(child) {
@@ -97,6 +112,7 @@
   class TextNode extends Node {
     constructor(props, runs) {
       super('TEXT', props);
+      this.fontSize = props.fontSize || 14;
       this.hasMissingFont = Boolean(props.missingFont);
       this.componentPropertyReferences = props.boundTo ? { characters: props.boundTo } : null;
       this.chars = [];
@@ -181,6 +197,7 @@
 
   window.__html__ = '';
   window.figma = {
+    mixed: Symbol('mixed'),
     currentPage: page,
     skipInvisibleInstanceChildren: false,
     showUI(html, options) {
@@ -215,6 +232,16 @@
       if (font.family === 'Unavailable') throw new Error(`The font "${font.family} ${font.style}" could not be loaded`);
       loadedFonts.add(fontKey(font));
     },
+    createEllipse() {
+      const ellipse = new Node('ELLIPSE', { name: 'Ellipse', width: 100, height: 100, fills: [{ type: 'SOLID', color: { r: 0.85, g: 0.85, b: 0.85 } }] });
+      page.appendChild(ellipse);
+      return ellipse;
+    },
+    createImage(bytes) {
+      if (!(bytes instanceof Uint8Array) || !bytes.length) throw new Error('Image data must be a non-empty Uint8Array');
+      log.images.push(bytes.length);
+      return { hash: `image-${log.images.length}` };
+    },
     notify(message) {
       log.notify.push(message);
     },
@@ -243,6 +270,13 @@
       const frame = new Container('FRAME', { width: 375, height: 812, ...props });
       page.appendChild(frame);
       return frame;
+    },
+
+    /** A layer inside another: a RECTANGLE, ELLIPSE or VECTOR, or a FRAME that can hold layers itself. */
+    shape(parent, type, props) {
+      const node = type === 'FRAME' ? new Container(type, props) : new Node(type, props);
+      parent.appendChild(node);
+      return node;
     },
 
     text(parent, props, runs) {

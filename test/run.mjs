@@ -97,16 +97,18 @@ async function runChecks(browser) {
   const page = await browser.newPage();
   await page.setViewport({ width: 380, height: 640, deviceScaleFactor: 2 });
 
-  // Collect anything that goes wrong in the page (the offline check's own network errors are expected).
+  // Collect anything that goes wrong in the page. The offline check's own network errors are expected, and so are
+  // Openverse previews whose source is gone: the plugin leaves those photos out.
   const problems = [];
-  const expected = (message) => message.includes('ERR_INTERNET_DISCONNECTED');
+  const expected = (message, url = '') => message.includes('ERR_INTERNET_DISCONNECTED')
+    || (message.includes('ERR_BLOCKED_BY_ORB') && /^https:\/\/api\.openverse\.org\/v1\/images\/[^/]+\/thumb\//.test(url));
   page.on('console', (message) => {
     if (['error', 'warning'].includes(message.type()) && !expected(message.text())) problems.push(`console.${message.type()}: ${message.text()}`);
   });
   page.on('pageerror', (error) => problems.push(`page error: ${error.message}`));
   page.on('requestfailed', (request) => {
     const reason = request.failure()?.errorText || '';
-    if (!expected(reason)) problems.push(`request failed: ${request.url()} ${reason}`);
+    if (!expected(reason, request.url())) problems.push(`request failed: ${request.url()} ${reason}`);
   });
 
   await page.goto(pathToFileURL(path.join(HERE, 'harness.html')).href);
@@ -421,6 +423,249 @@ async function runChecks(browser) {
   const saved = await page.evaluate(() => mock.storage.settings);
   check('settings are saved', saved?.dictionary.includes('Figma') && saved.dictionary.includes('Acmeify') && saved.translateTo === 'de',
     JSON.stringify(saved && { dictionary: saved.dictionary, translateTo: saved.translateTo }));
+
+  // ---- 16. Image placeholders: finds the empty ones, reads what they're about, and fills them with photos.
+
+  await ui.click('[data-tab="images"]');
+  await select(['Recipes']);
+  await ui.click('#find-placeholders');
+  await ui.waitForSelector('#image-results .placeholder, #image-results .state-title', { timeout: 10000 });
+  const cards = () => ui.evaluate(() => [...document.querySelectorAll('.placeholder')].map((el, i) => ({
+    name: el.querySelector('.ph-name').textContent.trim(),
+    kind: el.querySelector('.ph-kind').textContent.trim(),
+    query: state.images.cards[i].query, // drawn avatars show no search words
+    reason: el.querySelector('.ph-reason').textContent.trim(),
+  })));
+  const found = await cards();
+  console.log(`        ${found.map((c) => `${c.name}: "${c.query}"`).join(' | ')}`);
+  check('placeholders: finds the grey hero, the empty thumbnail and the avatar', same(found.map((c) => c.name), ['Rectangle 1', 'Thumbnail', 'Ellipse 3']),
+    found.map((c) => c.name).join(', '));
+  check('placeholders: skips the photo, the divider and the button background', !found.some((c) => ['Photo', 'Rectangle 7', 'Rectangle 9'].includes(c.name)));
+  check('context: the hero searches for the heading below it', found[0]?.query === 'fresh pasta recipes' && found[0].reason.includes('Fresh pasta recipes'), found[0] && `${found[0].query} (${found[0].reason})`);
+  check('context: the thumbnail searches for its card title, not the small print', found[1]?.query === 'mountain cabin weekend', found[1]?.query);
+  check('context: a small circle next to a name is a profile picture', found[2]?.kind === 'Avatar' && found[2].query === 'headshot' && found[2].reason.includes('Maria Lopez'),
+    found[2] && `${found[2].kind}: ${found[2].query} (${found[2].reason})`);
+  const avatarStyle = await text('.placeholder:nth-child(3) .segment[aria-pressed="true"]');
+  check('with Openverse, avatars are drawn until you pick photos', avatarStyle === 'Drawn', avatarStyle);
+
+  const queries = await ui.evaluate(() => {
+    const base = { width: 300, height: 160, round: false, nearby: [], title: '', screen: 'Home – Mobile' };
+    return {
+      named: subjectFor({ ...base, name: 'Hero image – mountain lake' }).query,
+      camel: subjectFor({ ...base, name: 'imgCoffeeBeans' }).query,
+      title: subjectFor({ ...base, name: 'Rectangle 4', title: 'Discover Iceland' }).query,
+      screen: subjectFor({ ...base, name: 'Image', screen: 'Ocean beach – Desktop' }).query,
+      nothing: subjectFor({ ...base, name: 'Image' }).query,
+    };
+  });
+  check('context: a descriptive layer name wins ("Hero image – mountain lake")', queries.named === 'mountain lake', queries.named);
+  check('context: camelCase layer names are read as words', queries.camel === 'coffee beans', queries.camel);
+  check('context: falls back to the screen title, then the screen name', queries.title === 'iceland' && queries.screen === 'ocean beach', `${queries.title} / ${queries.screen}`);
+  check('context: with nothing to go on, suggests general photos', queries.nothing === 'nature', queries.nothing);
+
+  const people = await ui.evaluate(() => {
+    const near = (...texts) => texts.map(([text, distance = 8, size = 14]) => ({ text, distance, size }));
+    const subject = (p) => {
+      const s = subjectFor({ name: 'Rectangle 5', round: false, nearby: [], title: '', screen: 'Feed', ...p });
+      return `${s.kind}: ${s.query}`;
+    };
+    return {
+      names: ['Jane Cooper', 'Ahmed Khan', 'María José de la Cruz', '@jane', 'Fresh Pasta Recipes', 'Ice Cream', 'Leather backpack'].map((t) => looksLikeName(t)),
+      letters: ['Jane Cooper', 'María José de la Cruz', '@jane'].map(initialsOf),
+      named: subject({ width: 40, height: 40, round: true, nearby: near(['Jane Cooper'], ['2h ago']) }),
+      alone: subject({ width: 40, height: 40, round: true, nearby: near(['Settings', 200]) }),
+      bubble: subject({ width: 64, height: 64, round: true, nearby: near(['Pizza']) }),
+      cart: subject({ width: 64, height: 64, nearby: near(['Organic Bananas'], ['$2.99']) }),
+      team: subject({ width: 200, height: 240, nearby: near(['Marco Rossi', 12, 16], ['Head chef', 36]) }),
+      rows: [near(['Sara Ali'], ['Online']), near(['Home'], ['Shop'], ['About']), near(['Jane Cooper'], ['Loved this recipe!'])].map(isAboutPerson),
+      signals: ['2h ago', 'Yesterday', '2:45 PM', 'Mar 12, 2024', '@jane', 'jane@example.com', '1.2k followers', '$2.99', 'Pizza'].map(hasPersonSignal),
+      initials: [
+        { name: 'Avatar', initials: 'SK', nearby: [] },
+        { name: 'Ellipse 2', initials: 'AB', nearby: near(['Anna Brown']) },
+        { name: 'Frame 7', initials: 'A', nearby: near(['Paris is the capital of France']) },
+      ].map(isForPerson),
+    };
+  });
+  check('names: tells names ("Ahmed Khan", "@jane") from headings ("Fresh Pasta Recipes")', same(people.names, [true, true, true, true, false, false, false]), JSON.stringify(people.names));
+  check('names: initials', same(people.letters, ['JC', 'MC', 'J']), people.letters.join(', '));
+  check('kinds: a small circle next to a name, or alone, is an avatar', people.named === 'avatar: headshot' && people.alone === 'avatar: headshot', `${people.named} / ${people.alone}`);
+  check('kinds: a circle labelled "Pizza" and a cart thumbnail are things', people.bubble === 'thing: pizza' && people.cart === 'thing: organic bananas', `${people.bubble} / ${people.cart}`);
+  check('kinds: a bigger picture next to a name and a role is a photo of that person', people.team === 'person: chef', people.team);
+  check('kinds: a row is about a person with a name and a sign of one ("Online")', same(people.rows, [true, false, false]), JSON.stringify(people.rows));
+  check('signs of a person: times, dates, handles, emails, followers (not prices or words)',
+    same(people.signals, [true, true, true, true, true, true, true, false, false]), JSON.stringify(people.signals));
+  check('letters in a circle are initials in an "Avatar" layer or next to a name, not a quiz answer', same(people.initials, [true, true, false]), JSON.stringify(people.initials));
+
+  await ui.waitForFunction(() => document.querySelectorAll('.placeholder .ph-status').length === 0, { timeout: 120000 }).catch(() => {});
+  const thumbs = await ui.$$eval('.placeholder', (els) => els.map((el) => el.querySelectorAll('.thumb').length));
+  check('suggests photos for every placeholder', thumbs.length === 3 && thumbs.every((n) => n >= 3), thumbs.join(', '));
+  await ui.waitForFunction(() => [...document.querySelectorAll('.thumb img')].slice(0, 3).every((img) => img.complete), { timeout: 30000 }).catch(() => {});
+  await shot('16-placeholders');
+  await ui.evaluate((theme) => Object.entries(theme).forEach(([name, value]) => document.documentElement.style.setProperty(name, value)), DARK_THEME);
+  await shot('16-placeholders-dark');
+  await ui.evaluate((theme) => Object.keys(theme).forEach((name) => document.documentElement.style.removeProperty(name)), DARK_THEME);
+
+  const undoBefore = await page.evaluate(() => mock.log.commitUndo);
+  await ui.click('.placeholder:nth-child(1) .thumb:nth-child(2)');
+  await ui.click('.placeholder:nth-child(1) [data-action="ph-place"]');
+  await ui.waitForSelector('.placeholder:nth-child(1) .ph-placed', { timeout: 60000 }).catch(() => {});
+  const hero = await page.evaluate(() => ({ fills: mock.byName('Rectangle 1').fills, images: mock.log.images }));
+  check('place: the hero is filled with the photo, cropped to fit', hero.fills.length === 1 && hero.fills[0].type === 'IMAGE' && hero.fills[0].scaleMode === 'FILL', JSON.stringify(hero.fills));
+  check('place: the photo is downloaded and handed to Figma', hero.images.length === 1 && hero.images[0] > 10000, `${hero.images[0]} bytes`);
+  check('place: the button reads "Place all 2 images" for the rest', (await text('#footer .btn')) === 'Place all 2 images', await text('#footer .btn'));
+  await ui.click('#footer .btn');
+  await ui.waitForFunction(() => document.querySelectorAll('.ph-placed').length === 3, { timeout: 90000 }).catch(() => {});
+  const filled = await page.evaluate(() => ['Thumbnail', 'Ellipse 3', 'Image icon'].map((name) => mock.byName(name)).map((node) => ({ fill: node.fills[0]?.type, visible: node.visible })));
+  check('place all: the thumbnail and the avatar get photos', filled[0].fill === 'IMAGE' && filled[1].fill === 'IMAGE', JSON.stringify(filled));
+  check('place all: the placeholder icon inside the thumbnail is hidden', filled[2].visible === false);
+  const placeLog = await page.evaluate(() => mock.log);
+  check('each placing is one undo step, with a notification', placeLog.commitUndo === undoBefore + 2 && placeLog.notify.at(-1) === 'Placed 2 images', `${placeLog.commitUndo - undoBefore} steps, "${placeLog.notify.at(-1)}"`);
+  await shot('16-placed');
+  await ui.click('#find-placeholders');
+  const none = await waitForText('#image-results .state-title', 'No empty placeholders', 10000);
+  check('looking again: "No empty placeholders"', none === 'No empty placeholders', none);
+
+  // ---- 17. Missing pictures, and the kind of picture each place needs: avatars for people, photos of people, things.
+
+  await select(['Community']);
+  await ui.click('#find-placeholders');
+  await ui.waitForSelector('#image-results .placeholder, #image-results .state-title', { timeout: 10000 });
+  const spots = await cards();
+  console.log(`        ${spots.map((c) => `${c.name} (${c.kind}): "${c.query}"`).join(' | ')}`);
+  check('missing pictures: the comment and the product card that lack one, and the byline about a person',
+    ['Comment', 'Byline', 'Product card'].every((name) => spots.filter((c) => c.name === name).length === 1), spots.map((c) => c.name).join(', '));
+  check('placeholders: circles with initials and grey boxes with a placeholder icon', spots.some((c) => c.name === 'Avatar') && spots.some((c) => c.name === 'Frame 31'));
+  check('skips the icon button, the menu, and the comments and cards that have a picture',
+    !spots.some((c) => ['Frame 32', 'Nav', 'Header', 'Image'].includes(c.name)) && spots.length === 9, `${spots.length} found`);
+  check('each gets the right kind of picture', same(spots.map((c) => `${c.name}: ${c.kind}: ${c.query}`), [
+    'Comment: Avatar: headshot', 'Byline: Avatar: headshot', 'Avatar: Avatar: headshot', 'Ellipse 9: Image: pizza',
+    'Frame 31: Image: summer picnic ideas', 'Product card: Image: leather backpack', 'Rectangle 20: Person: chef',
+    'Message: Avatar: headshot', 'Message: Avatar: headshot',
+  ]), spots.map((c) => `${c.name}: ${c.kind}: ${c.query}`).join(' | '));
+  check('missing pictures say why', spots[0]?.reason.startsWith('The other “Comment” layers have a picture') && spots[1]?.reason.startsWith('No picture next to “Ahmed Khan”'),
+    `${spots[0]?.reason} / ${spots[1]?.reason}`);
+
+  await ui.waitForFunction(() => document.querySelectorAll('.placeholder .ph-status').length === 0, { timeout: 120000 }).catch(() => {});
+  await ui.click('.placeholder:nth-child(1) [data-style="photo"]');
+  await ui.waitForFunction(() => document.querySelectorAll('.placeholder .ph-status').length === 0 && document.querySelector('.placeholder .thumb img'), { timeout: 60000 }).catch(() => {});
+  const avatarPicks = await ui.$$eval('.placeholder', (els) => els.slice(0, 3).map((el) => [...el.querySelectorAll('.thumb')].findIndex((t) => t.getAttribute('aria-pressed') === 'true')));
+  check('avatars that search for the same thing start on different photos', same(avatarPicks, [0, 1, 2]), avatarPicks.join(', '));
+  check('the place buttons say what they do', same(await ui.$$eval('.placeholder [data-action="ph-place"]', (els) => els.slice(0, 3).map((el) => el.textContent)), ['Add avatar', 'Add avatar', 'Place avatar']));
+  await ui.click('.placeholder:nth-child(3) [data-style="initials"]');
+  const initialsShown = await ui.$$eval('.placeholder', (els) => els.slice(0, 3).map((el) => el.querySelector('.thumb svg text')?.textContent));
+  check('initials avatars use each person\'s initials', same(initialsShown, ['WW', 'AK', 'JC']), initialsShown.join(', '));
+  await ui.click('.placeholder:nth-child(1) [data-style="faces"]');
+  const drawn = await ui.$$eval('.placeholder', (els) => els.slice(0, 3).map((el) => el.querySelectorAll('.thumb svg').length));
+  check('drawn avatars: eight to pick from, made in the plugin', same(drawn, [8, 8, 8]), drawn.join(', '));
+  await shot('17-missing-pictures');
+  await ui.evaluate((theme) => Object.entries(theme).forEach(([name, value]) => document.documentElement.style.setProperty(name, value)), DARK_THEME);
+  await shot('17-missing-pictures-dark');
+  await ui.evaluate((theme) => Object.keys(theme).forEach((name) => document.documentElement.style.removeProperty(name)), DARK_THEME);
+
+  const stepsBefore = await page.evaluate(() => mock.log.commitUndo);
+  check('one button places them all', (await text('#footer .btn')) === 'Place all 9 images', await text('#footer .btn'));
+  await ui.click('#footer .btn');
+  await ui.waitForFunction(() => document.querySelectorAll('.ph-placed').length === 9, { timeout: 90000 }).catch(() => {});
+  const result = await page.evaluate(() => {
+    const fill = (node) => (node.fills[0] ? node.fills[0].type : '');
+    const describe = (node) => `${node.name}:${node.type}:${node.width}:${fill(node)}`;
+    const comments = mock.byName('Comments').children;
+    const chip = mock.byName('Profile chip').children[0];
+    const iconBox = mock.byName('Frame 31');
+    return {
+      comment: comments[2].children.map(describe),
+      untouched: comments[0].children[0].fills[0].imageHash,
+      byline: mock.byName('Byline').children.map(describe),
+      product: mock.byName('Products').children[2].children.map((node) => `${node.name}:${fill(node)}`),
+      initials: [fill(chip), chip.children[0].visible],
+      icon: [fill(iconBox), iconBox.children[0].visible],
+      others: ['Ellipse 9', 'Rectangle 20'].map((name) => fill(mock.byName(name))),
+      chat: mock.byName('Chat').children.map((row) => describe(row.children[0])),
+      notify: mock.log.notify.at(-1),
+      steps: mock.log.commitUndo,
+    };
+  });
+  check('the comment gets a copy of the other comments\' avatar, in the same place', same(result.comment, ['Avatar:ELLIPSE:40:IMAGE', 'Content:FRAME:280:']), result.comment.join(', '));
+  check('the other comments keep their pictures', result.untouched === 'abc', result.untouched);
+  check('the byline gets a new round avatar at its start', same(result.byline, ['Avatar:ELLIPSE:40:IMAGE', 'Author:FRAME:200:']), result.byline.join(', '));
+  check('the product card gets a copy of the others\' photo, at the top', same(result.product, ['Image:IMAGE', 'Title:', 'Price:']), result.product.join(', '));
+  check('initials and placeholder icons are hidden under the picture', same(result.initials, ['IMAGE', false]) && same(result.icon, ['IMAGE', false]), JSON.stringify([result.initials, result.icon]));
+  check('the category bubble and the team photo are filled', same(result.others, ['IMAGE', 'IMAGE']), result.others.join(', '));
+  check('in a short chat, each message gets its own avatar', same(result.chat, ['Avatar:ELLIPSE:40:IMAGE', 'Avatar:ELLIPSE:40:IMAGE']), result.chat.join(', '));
+  check('placing them all is one undo step', result.steps === stepsBefore + 1 && result.notify === 'Placed 9 images', `${result.steps - stepsBefore} steps, "${result.notify}"`);
+  await shot('17-placed');
+  await ui.click('#find-placeholders');
+  const nothingMissing = await waitForText('#image-results .state-title', 'No empty placeholders', 10000);
+  check('looking again: nothing is missing a picture now', nothingMissing === 'No empty placeholders', nothingMissing);
+
+  // ---- 18. Unsplash: needs a key, leaves out paid Unsplash+ photos, credits the photographer, reports the download.
+
+  await ui.click('[data-tab="settings"]');
+  await ui.click('input[value="unsplash"]');
+  check('choosing Unsplash shows the key field', await ui.$eval('#unsplash-key-field', (el) => !el.hidden));
+  await ui.click('[data-tab="images"]');
+  await select(['Travel']);
+  await ui.click('#find-placeholders');
+  const noKey = await waitForText('#image-results .state-text', /^Add your Unsplash access key/, 5000);
+  check('Unsplash without a key: says to add one', noKey === 'Add your Unsplash access key in Settings, or switch to the free Openverse.', noKey);
+
+  // A stand-in for Unsplash: two free photos and three paid Unsplash+ ones.
+  const jpeg = Buffer.from(await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 40;
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#c0392b';
+    context.fillRect(0, 0, 64, 40);
+    return canvas.toDataURL('image/jpeg').split(',')[1];
+  }), 'base64');
+  const photo = (id, extra = {}) => ({
+    id,
+    alt_description: `photo ${id}`,
+    urls: { raw: `https://images.unsplash.com/photo-${id}?ixid=abc123`, small: `https://images.unsplash.com/photo-${id}?ixid=abc123&w=400` },
+    links: { html: `https://unsplash.com/photos/${id}`, download_location: `https://api.unsplash.com/photos/${id}/download?ixid=abc123` },
+    user: { name: 'Ann Lee', links: { html: 'https://unsplash.com/@annlee' } },
+    ...extra,
+  });
+  const paidUrls = { raw: 'https://plus.unsplash.com/premium_photo-1?ixid=abc123', small: 'https://plus.unsplash.com/premium_photo-1?w=400' };
+  const fixture = { total: 5, results: [photo('free1'), photo('paid1', { premium: true }), photo('paid2', { plus: true }), photo('paid3', { urls: paidUrls }), photo('free2')] };
+  const requested = [];
+  const unsplashStandIn = (request) => {
+    const url = new URL(request.url());
+    if (!url.hostname.endsWith('unsplash.com')) return request.continue();
+    requested.push(url);
+    const headers = { 'Access-Control-Allow-Origin': '*' };
+    if (url.hostname !== 'api.unsplash.com') return request.respond({ status: 200, contentType: 'image/jpeg', headers, body: jpeg });
+    const body = url.pathname === '/search/photos' ? fixture : { url: 'https://images.unsplash.com/photo-free1' };
+    return request.respond({ status: 200, contentType: 'application/json', headers, body: JSON.stringify(body) });
+  };
+  await page.setRequestInterception(true);
+  page.on('request', unsplashStandIn);
+  await ui.click('[data-tab="settings"]');
+  await ui.type('input[data-setting="unsplashKey"]', 'test-key');
+  await ui.click('[data-tab="images"]');
+  await ui.click('#find-placeholders');
+  await ui.waitForSelector('.placeholder .thumb img', { timeout: 15000 }).catch(() => {});
+  const search = requested.find((url) => url.pathname === '/search/photos');
+  check('Unsplash: searches with the key, the words and the shape',
+    search?.searchParams.get('client_id') === 'test-key' && search.searchParams.get('query') === 'kyoto autumn'
+    && search.searchParams.get('orientation') === 'landscape' && search.searchParams.get('content_filter') === 'high', search?.href);
+  const unsplashThumbs = await ui.$$eval('.placeholder .thumb img', (imgs) => imgs.map((img) => img.getAttribute('src')));
+  check('Unsplash: paid Unsplash+ photos are left out', unsplashThumbs.length === 2 && unsplashThumbs.every((src) => src.includes('photo-free')), unsplashThumbs.join(', '));
+  check('Unsplash: credits the photographer', (await text('.placeholder .ph-credit')) === 'Photo by Ann Lee on Unsplash', await text('.placeholder .ph-credit'));
+  await shot('18-unsplash');
+  await ui.click('.placeholder [data-action="ph-place"]');
+  await ui.waitForSelector('.placeholder .ph-placed', { timeout: 15000 }).catch(() => {});
+  await sleep(300); // the download is reported in the background
+  const download = requested.find((url) => url.hostname === 'images.unsplash.com' && url.searchParams.get('fit') === 'crop');
+  check('Unsplash: downloads the photo cropped to the placeholder, keeping its ixid',
+    download?.searchParams.get('w') === '750' && download.searchParams.get('h') === '440' && download.searchParams.get('ixid') === 'abc123', download?.href);
+  const report = requested.find((url) => url.pathname === '/photos/free1/download');
+  check('Unsplash: reports the download, as Unsplash asks', report?.searchParams.get('client_id') === 'test-key' && report.searchParams.get('ixid') === 'abc123', report?.href);
+  const travelHero = await page.evaluate(() => mock.byName('Rectangle 40').fills[0]?.type);
+  check('Unsplash: the photo is placed', travelHero === 'IMAGE', travelHero);
+  page.off('request', unsplashStandIn);
+  await page.setRequestInterception(false);
 
   check('no errors in the browser', problems.length === 0, problems.join('\n        '));
 }

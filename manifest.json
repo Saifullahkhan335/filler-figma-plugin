@@ -15,8 +15,11 @@
       "https://api.languagetool.org",
       "https://api.languagetoolplus.com",
       "https://translate.googleapis.com",
-      "https://translation.googleapis.com"
+      "https://translation.googleapis.com",
+      "https://api.openverse.org",
+      "https://api.unsplash.com",
+      "https://images.unsplash.com"
     ],
-    "reasoning": "The text of the selected layers is sent to LanguageTool to check its spelling, and to Google Translate when you change its language."
+    "reasoning": "The text of the selected layers is sent to LanguageTool to check its spelling, and to Google Translate when you change its language. To suggest photos for image placeholders, a few words from the nearby text are sent to Openverse, or to Unsplash if you add an Unsplash key; the photos are loaded from them too."
   }
 }
